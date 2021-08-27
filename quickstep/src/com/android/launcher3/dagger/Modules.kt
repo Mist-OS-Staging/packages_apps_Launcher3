@@ -339,6 +339,7 @@ object TaskOverlayModule {
             TaskShortcutFactory.KILL_APP,
             TaskShortcutFactory.SPLIT_SELECT,
             TaskShortcutFactory.UNINSTALL,
+            TaskShortcutFactory.LOCK_APP,
             TaskShortcutFactory.PIN_RECENTS,
             TaskShortcutFactory.PIN,
             TaskShortcutFactory.INSTALL,

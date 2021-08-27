@@ -301,4 +301,8 @@
     <string name="qsb_style_google_summary">Use the Google-style layout with AI and Lens buttons</string>
     <string name="pixel_qsb_bg_opacity_title">Google-style search bar background opacity</string>
     <string name="pixel_qsb_bg_opacity_summary">Adjust the transparency of the Google-style search bar background</string>
+
+    <string name="action_lock">Lock/Unlock app</string>
+    <string name="unlock_app">Unlocked app in recents</string>
+    <string name="lock_app">Locked app in recents</string>
 </resources>

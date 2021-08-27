@@ -16,6 +16,9 @@
 
 package com.android.quickstep;
 
+import java.util.Arrays;
+import java.util.ArrayList;
+import android.content.Context;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.content.Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS;
 import static android.view.Display.DEFAULT_DISPLAY;
@@ -615,6 +618,17 @@ public interface TaskShortcutFactory {
         }
     };
 
+    TaskShortcutFactory LOCK_APP = new TaskShortcutFactory() {
+        @Override
+        public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
+                TaskContainer taskContainer) {
+            String packageName = taskContainer.getTask().getTopComponent().getPackageName();
+            Context context = taskContainer.getTaskView().getContext();
+            return Collections.singletonList(new LockAppSystemShortcut(
+                        context, container, taskContainer, packageName));
+        }
+    };
+
     TaskShortcutFactory KILL_APP = new TaskShortcutFactory() {
         @Override
         public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
@@ -656,6 +670,54 @@ public interface TaskShortcutFactory {
                 }
             }
             dismissTaskMenuView();
+        }
+    }
+
+    class LockAppSystemShortcut extends SystemShortcut<RecentsViewContainer> {
+        private static final String TAG = "LockAppSystemShortcut";
+        private final Task mTask;
+        private final String mPackageName;
+        List<String> mLockedTasks = new ArrayList<>();
+        private String mStartPkg, mEndPkg;
+        private Context mContext;
+
+        public LockAppSystemShortcut(Context context, RecentsViewContainer target, TaskContainer taskContainer, String packageName) {
+            super(R.drawable.recents_locked, R.string.action_lock,
+                    target, taskContainer.getItemInfo(), taskContainer.getTaskView());
+            mTask = taskContainer.getTask();
+            mPackageName = packageName;
+            mContext = context;
+
+            String lockedTasks = Settings.System.getStringForUser(
+                    mContext.getContentResolver(),
+                    Settings.System.RECENTS_LOCKED_TASKS,
+                    UserHandle.USER_CURRENT);
+
+            if (mLockedTasks.size() == 0 && lockedTasks != null && !lockedTasks.isEmpty()) {
+                mLockedTasks = new ArrayList<String>(Arrays.asList(lockedTasks.split(",")));
+            }
+        }
+
+        @Override
+        public void onClick(View view) {
+            if (mPackageName != null) {
+                if (mTask != null) {
+                    if (mLockedTasks.contains(mPackageName)) {
+                        mLockedTasks.remove(mPackageName);
+                        Toast unlockApp = Toast.makeText(mContext, R.string.unlock_app,
+                            Toast.LENGTH_SHORT);
+                        unlockApp.show();
+                    } else {
+                        mLockedTasks.add(mPackageName);
+                        Toast lockApp = Toast.makeText(mContext, R.string.lock_app,
+                            Toast.LENGTH_SHORT);
+                        lockApp.show();
+                    }
+                }
+            }
+           Settings.System.putStringForUser(mContext.getContentResolver(),
+           Settings.System.RECENTS_LOCKED_TASKS, String.join(",", mLockedTasks),
+                UserHandle.USER_CURRENT);
         }
     }
 }
