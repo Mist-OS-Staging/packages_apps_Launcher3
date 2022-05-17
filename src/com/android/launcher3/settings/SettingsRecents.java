@@ -47,6 +47,7 @@ import com.android.launcher3.settings.expressive.SettingsCategory;
 import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.SettingsCache;
+import com.android.launcher3.util.VibratorWrapper;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
@@ -67,6 +68,8 @@ public class SettingsRecents extends ExpressiveSettingsActivity
 
     private static final int DELAY_HIGHLIGHT_DURATION_MILLIS = 600;
     public static final String SAVE_HIGHLIGHTED_KEY = "android:preference_highlighted";
+
+    private static final String RECENTS_SCROLL_VIBRATE_PREF = "pref_recents_scroll_vibrate";
 
     @Override
     protected SettingsCategory getSettingsCategory() {
@@ -285,6 +288,9 @@ public class SettingsRecents extends ExpressiveSettingsActivity
             if (key != null && LauncherPrefs.RECENTS_STYLE.getSharedPrefKey().equals(key)) {
                 LauncherDisplayInfo info = DisplayController.INSTANCE.get(getContext()).getInfo();
                 return !info.isLargeScreen(info.realBounds);
+            }
+            if (RECENTS_SCROLL_VIBRATE_PREF.equals(key)) {
+                return VibratorWrapper.INSTANCE.get(getContext()).hasVibrator();
             }
             return true;
         }

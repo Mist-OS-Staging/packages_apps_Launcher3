@@ -12,4 +12,5 @@
     <string name="freeform_gesture_threshold_reached">Release to launch floating window</string>
     <string name="recents_task_corner_radius_title">Task corner radius</string>
     <string name="recents_task_corner_radius_default">Default</string>
+    <string name="recents_scroll_vibrate_title">Scroll vibration</string>
 </resources>
