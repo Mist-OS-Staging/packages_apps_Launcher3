@@ -18,6 +18,7 @@ package com.android.launcher3
 
 import com.android.launcher3.DeviceProfile.DEFAULT_DEVICE_PROFILE
 import com.android.launcher3.util.MutableListenableRef
+import java.util.function.BooleanSupplier
 
 /** Expose Launcher Ui State to Taskbar. */
 class LauncherUiState {
@@ -31,6 +32,9 @@ class LauncherUiState {
     @Volatile var launcherState: LauncherState = LauncherState.NORMAL
     @Volatile var isOverlayShown = false
     @Volatile var taskbarAlignmentChannelAlpha = 0f
+
+    /** Whether the native clear all button replaces the chip in the overview actions row. */
+    @Volatile var nativeClearAllSupplier: BooleanSupplier = BooleanSupplier { false }
 
     val splitScreenUiState = SplitScreenUiState()
     val deviceProfileRef = _deviceProfileRef.asListenable()

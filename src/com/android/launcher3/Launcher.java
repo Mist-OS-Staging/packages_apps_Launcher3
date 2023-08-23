@@ -451,6 +451,8 @@ public class Launcher extends StatefulActivity<LauncherState>
         mAppLibraryTransitionController = new AppLibraryTransitionController(this);
         mStateManager = new StateManager<>(this, NORMAL);
         mStateManager.setLauncherUiState(mLauncherUiState);
+        mLauncherUiState.setNativeClearAllSupplier(
+                () -> !LauncherPrefs.RECENTS_CLEAR_ALL.get(this));
 
         mAppWidgetManager = new WidgetManagerHelper(this);
         mAppWidgetHolder = LauncherWidgetHolder.newInstance(this);
