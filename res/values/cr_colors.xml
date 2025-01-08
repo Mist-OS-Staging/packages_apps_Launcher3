@@ -28,4 +28,5 @@
     <color name="widget_stack_sheet_accent_text">@android:color/system_neutral1_0</color>
     <color name="reminder_tonal_bg">@android:color/system_accent1_100</color>
     <color name="reminder_tonal_text">@android:color/system_accent1_900</color>
+    <color name="accent_primary_device_default">#ffd3e3fd</color>
 </resources>
