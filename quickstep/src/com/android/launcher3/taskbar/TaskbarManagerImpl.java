@@ -37,6 +37,9 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_N
 
 import static java.util.Objects.requireNonNull;
 
+import android.os.UserHandle;
+import android.database.ContentObserver;
+import android.content.ContentResolver;
 import android.animation.AnimatorSet;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -145,6 +148,9 @@ public class TaskbarManagerImpl {
 
     public static final Uri NAVIGATION_BAR_HINT_URI = LineageSettings.System.getUriFor(
             LineageSettings.System.NAVIGATION_BAR_HINT);
+
+    public static final Uri GESTURE_NAVBAR_LENGTH_MODE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_LENGTH_MODE);
 
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
@@ -362,6 +368,19 @@ public class TaskbarManagerImpl {
                 .forEach(getTaskbarUiThread(),
                         v -> onTaskbarChanged(v, TaskbarActivityContext::isNavbarHintEnabled));
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableNavbarHintSafeCloseable);
+
+        // SettingsCache only tracks on/off values, so watch the gesture pill settings directly.
+        ContentObserver gestureHandleObserver = new ContentObserver(null) {
+            @Override
+            public void onChange(boolean selfChange) {
+                getTaskbarUiThread().execute(TaskbarManagerImpl.this::recreateTaskbars);
+            }
+        };
+        ContentResolver resolver = mBaseContext.getContentResolver();
+        resolver.registerContentObserver(GESTURE_NAVBAR_LENGTH_MODE_URI, false,
+                gestureHandleObserver, UserHandle.USER_ALL);
+        cleanupTasks.addTask(getTaskbarUiThread(),
+                () -> resolver.unregisterContentObserver(gestureHandleObserver));
 
         SimpleBroadcastReceiver shutdownReceiver = new SimpleBroadcastReceiver(
                 mBaseContext,

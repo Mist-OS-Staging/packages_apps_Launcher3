@@ -18,6 +18,8 @@ package com.android.launcher3.taskbar.bubbles;
 import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 
+import android.provider.Settings;
+import android.os.UserHandle;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -99,8 +101,18 @@ public class BubbleStashedHandleViewController {
         Resources resources = mActivity.getResources();
         mStashedHandleHeight = resources.getDimensionPixelSize(
                 R.dimen.bubblebar_stashed_handle_height);
-        mStashedHandleWidth = resources.getDimensionPixelSize(
+        int handleWidthMode = Settings.System.getIntForUser(mActivity.getContentResolver(),
+                Settings.System.GESTURE_NAVBAR_LENGTH_MODE, 1, UserHandle.USER_CURRENT);
+        if (handleWidthMode == 0) {
+            mStashedHandleWidth = resources.getDimensionPixelSize(
+                R.dimen.bubblebar_stashed_handle_width_short);
+        } else if (handleWidthMode == 2) {
+            mStashedHandleWidth = resources.getDimensionPixelSize(
+                R.dimen.bubblebar_stashed_handle_width_long);
+        } else {
+            mStashedHandleWidth = resources.getDimensionPixelSize(
                 R.dimen.bubblebar_stashed_handle_width);
+        }
 
         int barSize = resources.getDimensionPixelSize(R.dimen.bubblebar_size);
         // Use the max translation for bubble bar whether it is on the home screen or in app.
