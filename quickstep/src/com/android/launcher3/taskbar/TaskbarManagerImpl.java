@@ -370,7 +370,7 @@ public class TaskbarManagerImpl {
 
         var enableTaskbarSafeCloseable = settingsCache.getListenableRef(ENABLE_TASKBAR_URI).forEach(
                 getTaskbarUiThread(),
-                v -> onTaskbarChanged(v, TaskbarActivityContext::isTaskbarEnabled));
+                v -> onTaskbarToggled());
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableTaskbarSafeCloseable);
 
         var enableNavbarHintSafeCloseable = settingsCache.getListenableRef(NAVIGATION_BAR_HINT_URI)
@@ -530,6 +530,26 @@ public class TaskbarManagerImpl {
             if (activity != null && oldValue.apply(activity) != newValue) {
                 resource.debugMsg("onSettingChanged");
                 recreateTaskbarForDisplay(resource, 0, "onSettingChanged");
+            }
+        });
+        return Unit.INSTANCE;
+    }
+
+    /**
+     * The toggle is off by default on phones and on by default on large screens, which the
+     * on/off cache in SettingsCache cannot express, so read the setting itself.
+     */
+    public static boolean isTaskbarToggledOn(Context context, boolean isPhone) {
+        return LineageSettings.System.getInt(context.getContentResolver(),
+                LineageSettings.System.ENABLE_TASKBAR, isPhone ? 0 : 1) != 0;
+    }
+
+    private Unit onTaskbarToggled() {
+        mResources.forEach(resource -> {
+            var activity = resource.getTaskbar();
+            if (activity != null && activity.isTaskbarEnabled() != activity.readTaskbarToggle()) {
+                resource.debugMsg("Taskbar toggled! Restarting process!");
+                System.exit(0);
             }
         });
         return Unit.INSTANCE;

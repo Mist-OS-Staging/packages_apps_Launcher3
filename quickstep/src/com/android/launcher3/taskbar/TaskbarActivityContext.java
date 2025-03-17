@@ -51,7 +51,6 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_N
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_VOICE_INTERACTION_WINDOW_SHOWING;
 import static com.android.wm.shell.Flags.enableBubbleBar;
 import static com.android.wm.shell.Flags.enableBubbleBarOnPhones;
-import static com.android.wm.shell.Flags.enableTinyTaskbar;
 import static com.android.wm.shell.Flags.fixSwipeUpNotificationShadeWithBubbleBar;
 
 import static java.lang.invoke.MethodHandles.Lookup.PROTECTED;
@@ -236,8 +235,6 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
-    private static final Uri URI_ENABLE_TASKBAR = LineageSettings.System.getUriFor(
-            LineageSettings.System.ENABLE_TASKBAR);
     private static final Uri URI_NAVIGATION_BAR_HINT = LineageSettings.System.getUriFor(
             LineageSettings.System.NAVIGATION_BAR_HINT);
 
@@ -361,7 +358,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         SettingsCache settingsCache = SettingsCache.INSTANCE.get(this);
         mIsUserSetupComplete = settingsCache.getValue(URI_USER_SETUP_COMPLETE);
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
-        mIsTaskbarEnabled = settingsCache.getValue(URI_ENABLE_TASKBAR);
+        mIsTaskbarEnabled = TaskbarManagerImpl.isTaskbarToggledOn(
+                this, launcherDp.getDeviceProperties().isPhone());
         mIsNavbarHintEnabled = settingsCache.getValue(URI_NAVIGATION_BAR_HINT);
         mBubbleFeatureConfig =
                 new BubbleFeatureConfigImpl(mWindowContext, getDesktopState(mWindowContext));
@@ -735,8 +733,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     /** Returns {@code true} iff a tiny version of taskbar is shown on phone. */
     public boolean isTinyTaskbar() {
-        return enableTinyTaskbar()
-                && mDeviceProfile.getDeviceProperties().isPhone()
+        return mDeviceProfile.getDeviceProperties().isPhone()
                 && mDeviceProfile.getDeviceProperties().getTaskbarConfiguration()
                 .isTaskbarPresent();
     }
@@ -2484,6 +2481,12 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public boolean isTaskbarEnabled() {
         return mIsTaskbarEnabled;
+    }
+
+    /** Current value of the user's taskbar toggle for this device. */
+    public boolean readTaskbarToggle() {
+        return TaskbarManagerImpl.isTaskbarToggledOn(
+                this, mDeviceProfile.getDeviceProperties().isPhone());
     }
 
     public boolean isNavbarHintEnabled() {

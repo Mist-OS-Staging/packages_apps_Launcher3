@@ -61,6 +61,7 @@ data class DeviceProperties(
             windowBounds: WindowBounds,
             deviceConfiguration: DeviceConfiguration,
             isTaskbarDrawnInProcess: Boolean,
+            isTaskbarToggledOn: Boolean? = null,
         ): DeviceProperties {
             val isLargeScreen = info.isLargeScreen(windowBounds)
             val windowX = windowBounds.bounds.left
@@ -71,7 +72,7 @@ data class DeviceProperties(
             val availableWidthPx = windowBounds.availableSize.x
             val availableHeightPx = windowBounds.availableSize.y
             val taskbarOrBubbleBarOnPhones =
-                Flags.enableTinyTaskbar() ||
+                (isTaskbarToggledOn ?: isLargeScreen) ||
                     (Flags.enableBubbleBar() && Flags.enableBubbleBarOnPhones())
             return DeviceProperties(
                 windowX = windowX,
