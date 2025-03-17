@@ -99,8 +99,21 @@ public class BubbleStashedHandleViewController {
 
         DeviceProfile deviceProfile = mActivity.getDeviceProfile();
         Resources resources = mActivity.getResources();
-        mStashedHandleHeight = resources.getDimensionPixelSize(
-                R.dimen.bubblebar_stashed_handle_height);
+        int handleHeightMode = Settings.System.getIntForUser(mActivity.getContentResolver(),
+                Settings.System.GESTURE_NAVBAR_HEIGHT_MODE, 3, UserHandle.USER_CURRENT);
+        final int handleHeightRes;
+        if (handleHeightMode == 0) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_smallest;
+        } else if (handleHeightMode == 1) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_smaller;
+        } else if (handleHeightMode == 2) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_small;
+        } else if (handleHeightMode == 4) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_tall;
+        } else {
+            handleHeightRes = R.dimen.bubblebar_stashed_handle_height;
+        }
+        mStashedHandleHeight = resources.getDimensionPixelSize(handleHeightRes);
         int handleWidthMode = Settings.System.getIntForUser(mActivity.getContentResolver(),
                 Settings.System.GESTURE_NAVBAR_LENGTH_MODE, 1, UserHandle.USER_CURRENT);
         if (handleWidthMode == 0) {

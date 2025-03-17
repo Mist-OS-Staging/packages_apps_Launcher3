@@ -152,6 +152,9 @@ public class TaskbarManagerImpl {
     public static final Uri GESTURE_NAVBAR_LENGTH_MODE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_LENGTH_MODE);
 
+    public static final Uri GESTURE_NAVBAR_HEIGHT_MODE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_HEIGHT_MODE);
+
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
     private final TaskbarNavButtonCallbacks mNavCallbacks;
@@ -378,6 +381,8 @@ public class TaskbarManagerImpl {
         };
         ContentResolver resolver = mBaseContext.getContentResolver();
         resolver.registerContentObserver(GESTURE_NAVBAR_LENGTH_MODE_URI, false,
+                gestureHandleObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(GESTURE_NAVBAR_HEIGHT_MODE_URI, false,
                 gestureHandleObserver, UserHandle.USER_ALL);
         cleanupTasks.addTask(getTaskbarUiThread(),
                 () -> resolver.unregisterContentObserver(gestureHandleObserver));

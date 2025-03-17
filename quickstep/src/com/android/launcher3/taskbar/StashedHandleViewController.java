@@ -94,7 +94,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private final LauncherPrefs mPrefs;
     private final StashedHandleView mStashedHandleView;
     private int mStashedHandleWidth;
-    private final int mStashedHandleHeight;
+    private int mStashedHandleHeight;
     @Nullable
     private RegionSamplingHelper mRegionSamplingHelper;
     private final MultiValueAlpha mTaskbarStashedHandleAlpha;
@@ -134,8 +134,21 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         mStashedHandleView.updateHandleColor(
                 mPrefs.get(STASHED_HANDLE_REGION_IS_DARK), false /* animate */);
         final Resources resources = activity.getResources();
-        mStashedHandleHeight = resources.getDimensionPixelSize(
-                R.dimen.taskbar_stashed_handle_height);
+        int handleHeightMode = Settings.System.getIntForUser(activity.getContentResolver(),
+                Settings.System.GESTURE_NAVBAR_HEIGHT_MODE, 3, UserHandle.USER_CURRENT);
+        final int handleHeightRes;
+        if (handleHeightMode == 0) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_smallest;
+        } else if (handleHeightMode == 1) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_smaller;
+        } else if (handleHeightMode == 2) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_small;
+        } else if (handleHeightMode == 4) {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height_tall;
+        } else {
+            handleHeightRes = R.dimen.taskbar_stashed_handle_height;
+        }
+        mStashedHandleHeight = resources.getDimensionPixelSize(handleHeightRes);
     }
 
     public void init(TaskbarControllers controllers) {
