@@ -88,7 +88,8 @@ public class LauncherAnimUtils {
         }
 
         @Override
-        public void setValue(View view, float scale) {
+        public void setValue(View view, float value) {
+            final float scale = Float.isNaN(value) || Float.isInfinite(value) ? 1.0f : value;
             try {
                 if (view.getHandler() != null
                         && view.getHandler().getLooper() != android.os.Looper.myLooper()) {
