@@ -18,6 +18,7 @@ package com.android.launcher3.taskbar.navbutton
 
 import android.content.res.ColorStateList
 import android.content.res.Resources
+import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -76,8 +77,11 @@ class TaskbarNavLayoutter(
     ) {
         clearContextualContainers()
 
-        setupNavButtonContainer(context, isA11yButtonPersistent)
-        distributeNavButtonSpacing()
+        // 0 = normal, 1 = compact, 2 = compact and to the left, 3 = compact and to the right
+        val layoutMode =
+            Settings.Secure.getInt(context.contentResolver, Settings.Secure.NAVBAR_LAYOUT_MODE, 0)
+        setupNavButtonContainer(context, isA11yButtonPersistent, layoutMode)
+        distributeNavButtonSpacing(layoutMode)
 
         setupStartContextualButtons(context)
         setupEndContextualButtons(context, isA11yVisible, isMoreOptionsVisible)
@@ -91,8 +95,16 @@ class TaskbarNavLayoutter(
     private fun setupNavButtonContainer(
         context: TaskbarActivityContext,
         isA11yButtonPersistent: Boolean,
+        layoutMode: Int,
     ) {
-        val navMarginEnd = calculateNavMarginEnd(context, isA11yButtonPersistent)
+        val endFactor =
+            when (layoutMode) {
+                2 -> 0.4f // left
+                3 -> 1.6f // right
+                else -> 1f // normal and compact
+            }
+        val navMarginEnd =
+            (endFactor * calculateNavMarginEnd(context, isA11yButtonPersistent)).toInt()
 
         val navButtonParams =
             FrameLayout.LayoutParams(
@@ -132,9 +144,10 @@ class TaskbarNavLayoutter(
         return marginEnd
     }
 
-    private fun distributeNavButtonSpacing() {
+    private fun distributeNavButtonSpacing(layoutMode: Int) {
         val spaceInBetween =
-            resources.getDimensionPixelSize(R.dimen.taskbar_nav_button_space_inbetween)
+            resources.getDimensionPixelSize(R.dimen.taskbar_nav_button_space_inbetween) /
+                if (layoutMode == 0) 1 else 4
         val lastIndex = navButtonContainer.childCount - 1
 
         for (i in 0..lastIndex) {

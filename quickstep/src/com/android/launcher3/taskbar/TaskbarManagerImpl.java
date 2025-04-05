@@ -154,6 +154,9 @@ public class TaskbarManagerImpl {
     public static final Uri FORCE_SHOW_NAVBAR_URI = LineageSettings.System.getUriFor(
             LineageSettings.System.FORCE_SHOW_NAVBAR);
 
+    public static final Uri NAV_BAR_LAYOUT_URI = Settings.Secure.getUriFor(
+            Settings.Secure.NAVBAR_LAYOUT_MODE);
+
     public static final Uri GESTURE_NAVBAR_LENGTH_MODE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_LENGTH_MODE);
 
@@ -394,6 +397,8 @@ public class TaskbarManagerImpl {
         resolver.registerContentObserver(GESTURE_NAVBAR_LENGTH_MODE_URI, false,
                 navbarSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(FORCE_SHOW_NAVBAR_URI, false,
+                navbarSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(NAV_BAR_LAYOUT_URI, false,
                 navbarSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(GESTURE_NAVBAR_HEIGHT_MODE_URI, false,
                 navbarSettingsObserver, UserHandle.USER_ALL);
