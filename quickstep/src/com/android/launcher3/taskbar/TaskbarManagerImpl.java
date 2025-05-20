@@ -155,6 +155,9 @@ public class TaskbarManagerImpl {
     public static final Uri GESTURE_NAVBAR_HEIGHT_MODE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_HEIGHT_MODE);
 
+    /** Hidden key behind the "keyboard navigation bar" toggle, shared with the framework. */
+    public static final String SHOW_NAV_BAR_IME = "sysui_show_nav_bar_ime";
+
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
     private final TaskbarNavButtonCallbacks mNavCallbacks;
@@ -372,8 +375,8 @@ public class TaskbarManagerImpl {
                         v -> onTaskbarChanged(v, TaskbarActivityContext::isNavbarHintEnabled));
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableNavbarHintSafeCloseable);
 
-        // SettingsCache only tracks on/off values, so watch the gesture pill settings directly.
-        ContentObserver gestureHandleObserver = new ContentObserver(null) {
+        // SettingsCache only tracks on/off values, so watch the navigation bar settings directly.
+        ContentObserver navbarSettingsObserver = new ContentObserver(null) {
             @Override
             public void onChange(boolean selfChange) {
                 getTaskbarUiThread().execute(TaskbarManagerImpl.this::recreateTaskbars);
@@ -381,11 +384,13 @@ public class TaskbarManagerImpl {
         };
         ContentResolver resolver = mBaseContext.getContentResolver();
         resolver.registerContentObserver(GESTURE_NAVBAR_LENGTH_MODE_URI, false,
-                gestureHandleObserver, UserHandle.USER_ALL);
+                navbarSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(GESTURE_NAVBAR_HEIGHT_MODE_URI, false,
-                gestureHandleObserver, UserHandle.USER_ALL);
+                navbarSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(SHOW_NAV_BAR_IME), false,
+                navbarSettingsObserver, UserHandle.USER_ALL);
         cleanupTasks.addTask(getTaskbarUiThread(),
-                () -> resolver.unregisterContentObserver(gestureHandleObserver));
+                () -> resolver.unregisterContentObserver(navbarSettingsObserver));
 
         SimpleBroadcastReceiver shutdownReceiver = new SimpleBroadcastReceiver(
                 mBaseContext,

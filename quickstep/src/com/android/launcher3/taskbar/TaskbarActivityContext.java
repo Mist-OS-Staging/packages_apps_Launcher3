@@ -56,6 +56,7 @@ import static com.android.wm.shell.Flags.fixSwipeUpNotificationShadeWithBubbleBa
 
 import static java.lang.invoke.MethodHandles.Lookup.PROTECTED;
 
+import android.os.UserHandle;
 import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.app.ActivityOptions;
@@ -630,7 +631,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public void init(@NonNull TaskbarSharedState sharedState, boolean userUnlocked, int duration) {
         mImeDrawsImeNavBar = getBoolByName(IME_DRAWS_IME_NAV_BAR_RES_NAME, getResources(), false)
-                && isPrimaryDisplay();
+                && isPrimaryDisplay()
+                && Settings.Secure.getIntForUser(getContentResolver(),
+                        TaskbarManagerImpl.SHOW_NAV_BAR_IME, 1, UserHandle.USER_CURRENT) != 0;
         mLastRequestedNonFullscreenSize = getDefaultTaskbarWindowSize();
         mWindowLayoutParams = createAllWindowParams();
         mLastUpdatedLayoutParams = new WindowManager.LayoutParams();
