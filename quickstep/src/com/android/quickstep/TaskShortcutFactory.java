@@ -629,50 +629,6 @@ public interface TaskShortcutFactory {
         }
     };
 
-    TaskShortcutFactory KILL_APP = new TaskShortcutFactory() {
-        @Override
-        public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
-                TaskContainer taskContainer) {
-                    String packageName = taskContainer.getItemInfo().getTargetComponent().getPackageName();
-                    return Collections.singletonList(new KillSystemShortcut(container, taskContainer, packageName));
-        }
-    };
-
-    class KillSystemShortcut extends SystemShortcut {
-        private static final String TAG = "KillSystemShortcut";
-        private final TaskContainer mTaskContainer;
-        private final RecentsViewContainer mContainer;
-        private final String mPackageName;
-
-        public KillSystemShortcut(RecentsViewContainer container,
-                TaskContainer taskContainer, String packageName) {
-            super(R.drawable.ic_kill_app, R.string.recent_task_option_kill_app,
-                    container, taskContainer.getItemInfo(), taskContainer.getTaskView());
-            mTaskContainer = taskContainer;
-            mContainer = container;
-            mPackageName = packageName;
-        }
-
-        @Override
-        public void onClick(View view) {
-            if (mPackageName != null) {
-                IActivityManager iam = ActivityManagerNative.getDefault();
-                Task task = mTaskContainer.getTask();
-                if (task != null) {
-                    try {
-                        iam.forceStopPackage(mPackageName, UserHandle.USER_CURRENT);
-                        Toast appKilled = Toast.makeText(mContainer.asContext(), R.string.recents_app_killed,
-                            Toast.LENGTH_SHORT);
-                        appKilled.show();
-                        ((RecentsView)mContainer.getOverviewPanel())
-                              .dismissTaskView(mTaskContainer.getTaskView(), true /* removeTask */);
-                    } catch (RemoteException e) { }
-                }
-            }
-            dismissTaskMenuView();
-        }
-    }
-
     class LockAppSystemShortcut extends SystemShortcut<RecentsViewContainer> {
         private static final String TAG = "LockAppSystemShortcut";
         private final Task mTask;
