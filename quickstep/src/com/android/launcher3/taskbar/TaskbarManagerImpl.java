@@ -58,6 +58,7 @@ import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.DesktopExperienceFlags;
 
 import androidx.annotation.AnyThread;
@@ -75,6 +76,7 @@ import com.android.launcher3.LauncherInteractor;
 import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatorListeners;
 import com.android.launcher3.concurrent.annotations.TaskbarUi;
 import com.android.launcher3.dagger.ApplicationContext;
@@ -544,12 +546,18 @@ public class TaskbarManagerImpl {
                 LineageSettings.System.ENABLE_TASKBAR, isPhone ? 0 : 1) != 0;
     }
 
+    private void restartForTaskbarChange() {
+        Toast.makeText(mBaseContext, R.string.restarting_launcher_changes, Toast.LENGTH_SHORT)
+                .show();
+        Utilities.restart();
+    }
+
     private Unit onTaskbarToggled() {
         mResources.forEach(resource -> {
             var activity = resource.getTaskbar();
             if (activity != null && activity.isTaskbarEnabled() != activity.readTaskbarToggle()) {
                 resource.debugMsg("Taskbar toggled! Restarting process!");
-                System.exit(0);
+                restartForTaskbarChange();
             }
         });
         return Unit.INSTANCE;
@@ -561,7 +569,7 @@ public class TaskbarManagerImpl {
             var activity = resource.getTaskbar();
             if (activity != null && oldValue.apply(activity) != newValue) {
                 resource.debugMsg("Taskbar changed! Restarting process!");
-                System.exit(0);
+                restartForTaskbarChange();
             }
         });
         return Unit.INSTANCE;
