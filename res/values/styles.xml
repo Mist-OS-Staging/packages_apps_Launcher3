@@ -588,6 +588,11 @@
         <item name="folderFooterHeight">56dp</item>
     </style>
 
+    <style name="Folder5x7Style" parent="@style/FolderStyleDefault">
+        <item name="folderCellHeight">79dp</item>
+        <item name="folderCellWidth">61dp</item>
+    </style>
+
     <style name="Folder4x5Style" parent="@style/FolderStyleDefault">
         <item name="folderCellHeight">94dp</item>
         <item name="folderCellWidth">80dp</item>
