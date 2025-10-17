@@ -22,4 +22,6 @@
     <string name="overview_gesture_threshold_summary">Lower values trigger sooner, higher values require a longer swipe</string>
     <string name="drawer_open_keyboard_title">Swipe to start search</string>
     <string name="drawer_open_keyboard_summary">Open keyboard whenever app drawer becomes visible</string>
+    <string name="all_apps_dark_text_title">Dark app labels</string>
+    <string name="all_apps_dark_text_summary">Always use dark text for app labels in the app drawer</string>
 </resources>
