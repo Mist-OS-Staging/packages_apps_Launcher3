@@ -695,8 +695,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      * single window for taskbar and navbar.
      */
     public boolean isPhoneMode() {
-        if (mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent() &&
-                !isTaskbarEnabled()) {
+        if (!mDeviceProfile.getDeviceProperties().isPhone() && !isTaskbarEnabled()) {
             return true;
         }
         return isDeviceProfileForPhoneMode(mDeviceProfile);
