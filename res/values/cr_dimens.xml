@@ -2,4 +2,5 @@
 <resources>
     <dimen name="burn_in_protection_horizontal_shift">12dp</dimen>
     <dimen name="burn_in_protection_vertical_shift">6dp</dimen>
+    <dimen name="all_apps_search_bar_height">55dp</dimen>
 </resources>
