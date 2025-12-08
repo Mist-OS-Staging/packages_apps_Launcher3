@@ -23,7 +23,9 @@ public enum RecentStyle {
     ONE_UI_GRID("oneui_grid"),
     ONE_UI_STACK("oneui_stack"),
     IOS("ios"),
-    MIUI_HORIZONTAL("miui_horizontal");
+    MIUI_HORIZONTAL("miui_horizontal"),
+    KAMI("staple"),
+    OXYGEN("oxygen");
 
     private final String mKey;
 

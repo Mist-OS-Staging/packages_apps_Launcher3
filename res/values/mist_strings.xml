@@ -223,6 +223,8 @@
         <item>Mistify Stack</item>
         <item>iOS</item>
         <item>Horizontal</item>
+        <item>Kami</item>
+        <item>OxygenOS</item>
     </string-array>
     <string-array name="recents_style_values" translatable="false">
         <item>default</item>
@@ -230,6 +232,8 @@
         <item>oneui_stack</item>
         <item>ios</item>
         <item>miui_horizontal</item>
+        <item>staple</item>
+        <item>oxygen</item>
     </string-array>
 
     <!-- Parallax -->
