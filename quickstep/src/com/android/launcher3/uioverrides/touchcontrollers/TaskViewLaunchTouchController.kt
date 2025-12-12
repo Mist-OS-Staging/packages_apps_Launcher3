@@ -128,9 +128,11 @@ constructor(
     private fun onActionDown(ev: MotionEvent): Boolean {
         taskBeingDragged =
             recentsView.taskViews
-                .firstOrNull {
+                .filter {
                     recentsView.isTaskViewVisible(it) && container.dragLayer.isEventOverView(it, ev)
                 }
+                // Cards can overlap: the greatest Z, then the later child, is drawn on top.
+                .maxWithOrNull(compareBy<TaskView> { it.z }.thenBy { recentsView.indexOfChild(it) })
                 ?.also {
                     verticalFactor =
                         recentsView.pagedOrientationHandler.getTaskDragDisplacementFactor(isRtl)
