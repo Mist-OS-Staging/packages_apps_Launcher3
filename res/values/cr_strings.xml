@@ -75,4 +75,8 @@
     <string name="egg_shape_title">Egg</string>
     <string name="very_sunny_shape_title">Very sunny</string>
     <string name="complex_clover_shape_title">Complex clover</string>
+    <string name="home_screen_actions">Home screen actions</string>
+    <string name="remove_all_views_from_home_screen">Clear home screen</string>
+    <string name="remove_all_views_from_home_screen_desc">Home screen will be cleared. Do you want to continue?</string>
+    <string name="home_screen_all_views_removed_msg">Home screen cleared</string>
 </resources>

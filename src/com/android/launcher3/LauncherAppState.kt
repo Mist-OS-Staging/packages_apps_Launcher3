@@ -18,6 +18,7 @@ package com.android.launcher3
 import android.content.Context
 import android.widget.Toast;
 import com.android.launcher3.dagger.ApplicationContext
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.util.DaggerSingletonObject
@@ -47,6 +48,30 @@ constructor(
         if (needsRestart) {
             Toast.makeText(context, R.string.restarting_launcher_changes, Toast.LENGTH_SHORT).show();
             Utilities.restart()
+        }
+    }
+
+    /** Removes every item from the home screen pages, including folder contents. */
+    fun clearAllViewsFromHomeScreen() {
+        model.enqueueModelUpdateTask { taskController, dataModel, _ ->
+            val desktopIds =
+                dataModel.itemsIdMap
+                    .filter { it.container == LauncherSettings.Favorites.CONTAINER_DESKTOP }
+                    .map { it.id }
+                    .toSet()
+            if (desktopIds.isEmpty()) return@enqueueModelUpdateTask
+            taskController.deleteAndBindComponentsRemoved(
+                { it != null && (it.id in desktopIds || it.container in desktopIds) },
+                "clear home screen",
+            )
+            MAIN_EXECUTOR.execute {
+                Toast.makeText(
+                        context,
+                        R.string.home_screen_all_views_removed_msg,
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
         }
     }
 

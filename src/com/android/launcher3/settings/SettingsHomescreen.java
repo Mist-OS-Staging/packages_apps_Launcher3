@@ -10,6 +10,7 @@ import static com.android.launcher3.InvariantDeviceProfile.TYPE_TABLET;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.SharedPreferences;
@@ -240,6 +241,20 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
 
             PreferenceScreen screen = getPreferenceScreen();
             initPreferences(screen);
+
+            Preference clearHomeScreenPref = screen.findPreference("pref_clear_home_screen");
+            if (clearHomeScreenPref != null) {
+                clearHomeScreenPref.setOnPreferenceClickListener(pref -> {
+                    new AlertDialog.Builder(getContext())
+                            .setMessage(R.string.remove_all_views_from_home_screen_desc)
+                            .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                                    LauncherAppState.getInstance(getContext())
+                                            .clearAllViewsFromHomeScreen())
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                    return true;
+                });
+            }
 
             mShowGoogleAppPref = screen.findPreference(KEY_MINUS_ONE);
             updateIsGoogleAppEnabled();
