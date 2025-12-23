@@ -39,6 +39,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.LooperExecutor
 import com.android.launcher3.util.OverviewReleaseFlags.enableLaterIsLockedCheck
+import com.android.quickstep.util.AxAppLockerHelper
 import com.android.quickstep.RecentsModel.RecentTasksChangedListener
 import com.android.quickstep.SystemUiProxy.GetRecentTasksException
 import com.android.quickstep.recents.data.RecentTasksKeysDataSource
@@ -363,8 +364,11 @@ constructor(
         if (isTaskAutomated(taskKey)) return null
 
         return if (keyOnly) Task(taskKey)
-        else Task.from(taskKey, taskInfo, /* isLocked= */ lockedUsers[taskKey.userId])
+        else Task.from(taskKey, taskInfo, /* isLocked= */ isAppLocked(taskKey, lockedUsers))
     }
+
+    private fun isAppLocked(key: TaskKey, lockedUsers: SparseBooleanArray): Boolean =
+        AxAppLockerHelper.get().isAppLocked(key.packageName) || lockedUsers[key.userId]
 
     private fun isTaskAutomated(taskKey: TaskKey): Boolean {
         if (!hideAutomatedTasksInOverview()) {
