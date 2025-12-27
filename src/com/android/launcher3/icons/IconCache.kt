@@ -613,6 +613,13 @@ constructor(
         info.bitmap = packageEntry.bitmap
     }
 
+    /** Forgets every cached icon, on disk and in memory, so they are all drawn again. */
+    @Synchronized
+    fun clearDb() {
+        clearMemoryCache()
+        iconDb.clear()
+    }
+
     fun updateSessionCache(key: PackageUserKey, info: SessionInfo) =
         cachePackageInstallInfo(key.mPackageName, key.mUser, info.getAppIcon(), info.getAppLabel())
 

@@ -52,6 +52,9 @@ import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.PredictedContainerInfo;
 import com.android.launcher3.model.data.WorkspaceData;
+import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.display.OverlayChangeHandler;
+import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.util.IntSparseArrayMap;
 import com.android.quickstep.logging.SettingsChangeLogger;
@@ -87,13 +90,16 @@ public class QuickstepModelDelegate extends ModelDelegate {
     private final StatsManager mStatsManager;
 
     protected boolean mActive = true;
+    @Nullable
+    private final SafeCloseable mOverlayChangeSubscription;
 
     @Inject
     public QuickstepModelDelegate(@ApplicationContext Context context,
             InvariantDeviceProfile idp,
             UserCache userCache,
             PredictedItemFactory.Factory itemParserFactory,
-            @Nullable @Named("ICONS_DB") String dbFileName) {
+            @Nullable @Named("ICONS_DB") String dbFileName,
+            OverlayChangeHandler overlayChangeHandler) {
         super(context);
 
         mIDP = idp;
@@ -106,6 +112,18 @@ public class QuickstepModelDelegate extends ModelDelegate {
         // instance, as there will be additional instances that may be destroyed at any time.
         mStatsManager = TextUtils.isEmpty(dbFileName)
                 ? null : context.getSystemService(StatsManager.class);
+
+        // Like the snapshot logging, only the primary instance follows overlay changes.
+        mOverlayChangeSubscription = TextUtils.isEmpty(dbFileName)
+                ? overlayChangeHandler.addCallback(this::onOverlayChanged) : null;
+    }
+
+    /** Icons using system colours are cached as bitmaps, so redraw them for the new palette. */
+    private void onOverlayChanged() {
+        if (mModel == null) return;
+        MODEL_EXECUTOR.execute(() ->
+                LauncherAppState.getInstance(mContext).getIconCache().clearDb());
+        mModel.forceReload("overlayChanged");
     }
 
     @Override
@@ -250,6 +268,9 @@ public class QuickstepModelDelegate extends ModelDelegate {
             } catch (RuntimeException e) {
                 Log.e(TAG, "Failed to unregister snapshot logging callback with StatsManager", e);
             }
+        }
+        if (mOverlayChangeSubscription != null) {
+            mOverlayChangeSubscription.close();
         }
         destroyPredictors();
     }
