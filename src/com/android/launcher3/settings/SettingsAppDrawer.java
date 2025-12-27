@@ -120,6 +120,15 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
                 LauncherPrefs.DRAWER_SCROLLBAR.getSharedPrefKey().equals(key)) {
             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
         }
+
+        if (LauncherPrefs.DRAWER_LIST.getSharedPrefKey().equals(key)) {
+            // Rebinding recategorizes the apps without a restart.
+            try {
+                LauncherAppState.getInstance(this).getModel().rebindCallbacks("drawerList");
+            } catch (Exception e) {
+                LauncherAppState.INSTANCE.get(this).setNeedsRestart();
+            }
+        }
     }
 
     private boolean startPreference(String fragment, Bundle args, String key) {

@@ -539,6 +539,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @Deprecated("Don't use shared preferences directly. Use other LauncherPref methods.")
         @JvmStatic
         fun getPrefs(context: Context) = INSTANCE[context].backedUpPrefs
+        @JvmField val DRAWER_LIST = backedUpItem("pref_drawer_list", true)
     }
 }
 

@@ -60,8 +60,8 @@
     <string name="samsung_style_shape_title">Samsung Style</string>
     <string name="scroll_shape_title">Scroll</string>
     <string name="stretched_shape_title">Stretched</string>
-    <string name="drawer_list_title">Layout</string>
-    <string name="drawer_list_summary">Choose between default list view or categorized folders (Caddy)</string>
+    <string name="drawer_list_title">Default list view</string>
+    <string name="drawer_list_summary">Show apps in default list view instead of categorized folders</string>
     <string name="feed_default">Default</string>
     <string name="caddy_beta">Caddy (Beta)</string>
 
@@ -179,4 +179,13 @@
     <string name="dock_search_widget_picker_title">Select dock search widget</string>
     <string name="dock_search_widget_title">Dock search widget</string>
     <string name="dock_search_widget_summary">Replace the dock search bar with a compatible search widget</string>
+    <string name="others_category_label">Others</string>
+    <string name="system_apps_category_label">System Apps</string>
+    <string name="google_apps_category_label">Google Apps</string>
+    <string name="productivity_category_label">Productivity</string>
+    <string name="news_category_label">News</string>
+    <string name="social_category_label">Social</string>
+    <string name="audio_category_label">Audio</string>
+    <string name="video_category_label">Video</string>
+    <string name="image_category_label">Image</string>
 </resources>
