@@ -540,6 +540,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmStatic
         fun getPrefs(context: Context) = INSTANCE[context].backedUpPrefs
         @JvmField val DRAWER_LIST = backedUpItem("pref_drawer_list", true)
+        @JvmField val WALLPAPER_CAROUSEL = backedUpItem("pref_wallpaper_carousel", true)
+        @JvmField val WALLPAPER_CAROUSEL_LOCKSCREEN = backedUpItem("pref_wallpaper_carousel_lockscreen", true)
     }
 }
 
