@@ -316,7 +316,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         val RECENTS_PRIVACY_APPS =
             nonRestorableItem("pref_recents_privacy_apps", emptySet<String>())
         @JvmField val RECENTS_CLEAR_ALL = backedUpItem("pref_recents_clear_all", true)
-        @JvmField val RECENTS_LENS = backedUpItem("pref_recents_lens", false)
+        @JvmField val RECENTS_LENS = backedUpItem("pref_recents_lens", true)
         @JvmField val RECENTS_MEMINFO = backedUpItem("pref_recents_meminfo", false)
         @JvmField val RECENTS_OPACITY = backedUpItem("pref_recents_opacity", 40)
         @JvmField val RECENTS_MEMINFO_ZRAM = backedUpItem("pref_recents_meminfo_zram", false)
