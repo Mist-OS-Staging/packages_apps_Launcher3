@@ -593,6 +593,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SPOTLIGHT_SUGGESTIONS = backedUpItem("pref_spotlight_suggestions", true)
         @JvmField val AT_A_GLANCE_BLACK = backedUpItem("pref_at_a_glance_black", false)
         @JvmField val APP_ANIMATION_SPEED = backedUpItem("pref_app_animation_speed", "normal")
+        @JvmField val RECENTS_NEW_OVERVIEW_STYLE = backedUpItem("pref_recents_new_overview_style", false)
     }
 }
 

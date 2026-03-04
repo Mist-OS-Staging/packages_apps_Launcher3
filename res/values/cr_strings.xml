@@ -265,4 +265,6 @@
     <string name="dock_custom_icon_count_summary_on">Dock icon count is set separately</string>
     <string name="dock_custom_icon_count_summary_off">Dock follows the app grid</string>
     <string name="dock_icon_count_title">Dock icons</string>
+    <string name="recents_overview_style_title">New overview style</string>
+    <string name="recents_overview_style_summary">Use redesigned action buttons in recents</string>
 </resources>

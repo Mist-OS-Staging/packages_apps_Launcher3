@@ -62,6 +62,7 @@ import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherAnimationRunner
 import com.android.launcher3.LauncherAnimationRunner.RemoteAnimationFactory
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherRootView
 import com.android.launcher3.QuickstepTransitionManager.RECENTS_LAUNCH_DURATION
 import com.android.launcher3.QuickstepTransitionManager.STATUS_BAR_TRANSITION_DURATION
@@ -375,6 +376,13 @@ constructor(
         windowView =
             layoutInflater.inflate(R.layout.fallback_recents_activity, null) as LauncherRootView
         windowView?.let {
+            it.findViewById<ViewStub>(R.id.overview_actions_view_stub)?.apply {
+                layoutResource =
+                    if (LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(this@RecentsWindowManager))
+                        R.layout.overview_actions_container
+                    else R.layout.overview_actions_container_legacy
+                inflate()
+            }
             actionsView = it.findViewById(R.id.overview_actions_view)
             memInfoView = it.findViewById(R.id.meminfo)
             val emptyRecentsMessageView =
