@@ -40,6 +40,7 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.states.StateAnimationConfig;
 
 /**
@@ -63,6 +64,9 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
 
     @Override
     protected boolean canInterceptTouch(MotionEvent ev) {
+        if (!mLauncher.canOpenDrawer()) {
+            return false;
+        }
         if (mCurrentAnimation != null) {
             // If we are already animating from a previous state, we can intercept.
             return true;
@@ -83,7 +87,8 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     protected LauncherState getTargetState(LauncherState fromState, boolean isDragTowardPositive) {
         boolean isAppLibraryEnabled = LauncherPrefs.get(mLauncher).get(LauncherPrefs.APP_LIBRARY_ENABLED);
         if (fromState == NORMAL && shouldOpenAllApps(isDragTowardPositive)) {
-            return isAppLibraryEnabled ? APP_LIBRARY : ALL_APPS;
+            if (isAppLibraryEnabled) return APP_LIBRARY;
+            return mLauncher.canOpenAllApps() ? ALL_APPS : NORMAL;
         } else if (fromState == ALL_APPS && !isDragTowardPositive) {
             return NORMAL;
         }

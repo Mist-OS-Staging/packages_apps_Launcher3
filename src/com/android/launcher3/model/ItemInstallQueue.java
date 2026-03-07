@@ -33,6 +33,7 @@ import com.android.launcher3.UndoDeleteController;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.dagger.LauncherBaseAppComponent;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.tasks.AddWorkspaceItemsTask;
 import com.android.launcher3.shortcuts.ShortcutKey;
@@ -117,6 +118,12 @@ public class ItemInstallQueue {
             }
         });
         flushInstallQueue();
+    }
+
+    /** Adds an app activity item to the install queue. */
+    @AnyThread
+    public void queueItem(AppInfo appInfo) {
+        queueItem(new SerializedItemItem(appInfo.getIntent(), appInfo.user));
     }
 
     @WorkerThread

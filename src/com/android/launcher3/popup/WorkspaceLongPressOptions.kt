@@ -111,19 +111,22 @@ object WorkspaceLongPressOptions {
             )
         }
 
-        add(
-            PopupData(
-                R.drawable.ic_apps,
-                R.string.all_apps_button_label,
-                SYSTEM_SHORTCUT,
-                LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS,
-            ) { ac, _, _ ->
-                (ac as? Launcher)?.apply {
-                    activityComponent.keyboardStateManager.launchedFromA11y = true
-                    stateManager.goToState(LauncherState.ALL_APPS)
+        // The home screen only drawer style has no all apps to open.
+        if ((ctx as? Launcher)?.canOpenAllApps() != false) {
+            add(
+                PopupData(
+                    R.drawable.ic_apps,
+                    R.string.all_apps_button_label,
+                    SYSTEM_SHORTCUT,
+                    LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS,
+                ) { ac, _, _ ->
+                    (ac as? Launcher)?.apply {
+                        activityComponent.keyboardStateManager.launchedFromA11y = true
+                        stateManager.goToState(LauncherState.ALL_APPS)
+                    }
                 }
-            }
-        )
+            )
+        }
         add(
             PopupData(
                 R.drawable.ic_palette,

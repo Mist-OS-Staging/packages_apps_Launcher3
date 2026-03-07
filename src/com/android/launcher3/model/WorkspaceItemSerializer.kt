@@ -64,6 +64,16 @@ class SerializedItemItem(itemType: Int, user: UserHandle, private val intent: In
         user = userHandle,
     )
 
+    /** Initializes a PendingInstallShortcutInfo to represent a specific launcher activity. */
+    constructor(
+        launchIntent: Intent,
+        userHandle: UserHandle,
+    ) : this(
+        itemType = ITEM_TYPE_APPLICATION,
+        intent = Intent(launchIntent).setPackage(launchIntent.component?.packageName),
+        user = userHandle,
+    )
+
     /** Initializes a PendingInstallShortcutInfo to represent a deep shortcut. */
     constructor(
         info: ShortcutInfo
@@ -101,11 +111,15 @@ constructor(
     private val packageInstaller: InstallSessionHelper,
 ) {
 
-    private fun createAppTarget(packageName: String, user: UserHandle): WorkspaceItemInfo? {
+    private fun createAppTarget(
+        packageName: String,
+        user: UserHandle,
+        component: ComponentName?,
+    ): WorkspaceItemInfo? {
         val laiList =
             context.getSystemService(LauncherApps::class.java)!!.getActivityList(packageName, user)
 
-        val lai = laiList.getOrNull(0)
+        val lai = laiList.firstOrNull { it.componentName == component } ?: laiList.getOrNull(0)
         if (lai != null) {
             val si = AppInfo(context, lai, user).makeWorkspaceItem(context)
             iconCache.getTitleAndIcon(si, DESKTOP_ICON_FLAG)
@@ -139,7 +153,7 @@ constructor(
         when (item.itemType) {
             ITEM_TYPE_APPLICATION -> {
                 val packageName = item.intent.getPackage() ?: return null
-                return createAppTarget(packageName, item.user)
+                return createAppTarget(packageName, item.user, item.intent.component)
             }
 
             ITEM_TYPE_DEEP_SHORTCUT ->

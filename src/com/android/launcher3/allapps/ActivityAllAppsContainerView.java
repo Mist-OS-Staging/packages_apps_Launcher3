@@ -51,6 +51,7 @@ import android.os.UserManager;
 import android.os.Process;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.util.TypedValue;
 import android.util.SparseArray;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -88,6 +89,7 @@ import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.keyboard.FocusedItemDecorator;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.model.StringCache;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.repository.StringCacheRepository;
 import com.android.launcher3.pm.UserCache;
@@ -97,6 +99,7 @@ import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.ViewEx;
 import com.android.launcher3.views.ActivityContext;
+import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.views.BaseDragLayer;
 import com.android.launcher3.views.RecyclerViewFastScroller;
 import com.android.launcher3.views.ScrimView;
@@ -177,7 +180,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     /** {@code true} when rendered view is in search state instead of the scroll state. */
     private boolean mIsSearching;
+    private String mAppDrawerStyle = AppDrawerStyle.NORMAL;
     private boolean mShowFastScroller;
+    private PageIndicatorDots mOneUiPageIndicator;
+    @Nullable private OneUiPagedAllAppsView mOneUiPagedView;
     private boolean mRebindAdaptersAfterSearchAnimation;
     private int mNavBarScrimHeight = 0;
     private SearchRecyclerView mSearchRecyclerView;
@@ -241,7 +247,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mNavBarScrimPaint = new Paint();
         mNavBarScrimPaint.setColor(Themes.getNavBarScrimColor(mActivityContext));
 
-        AllAppsStore.OnUpdateListener onAppsUpdated = this::onAppsUpdated;
+        AllAppsStore.OnUpdateListener onAppsUpdated = () -> onAppsUpdated();
         mAllAppsStore.addUpdateListener(onAppsUpdated);
         initProfileStatus();
         // This is a focus listener that proxies focus from a view into the list view.  This is to
@@ -252,6 +258,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             }
         });
         mSearchUiDelegate = createSearchUiDelegate();
+        updateAppDrawerStyle();
         initContent();
 
         mSearchTransitionController = new SearchTransitionController(this);
@@ -275,7 +282,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      *   onFinishInflate -> onPostCreate
      */
     protected void initContent() {
-        mShowFastScroller = LauncherPrefs.DRAWER_SCROLLBAR.get(getContext());
+        updateAppDrawerStyle();
+        mShowFastScroller = shouldShowFastScroller();
         mMainAdapterProvider = mSearchUiDelegate.createMainAdapterProvider();
 
         mAH.set(AdapterHolder.MAIN, new AdapterHolder(AdapterHolder.MAIN,
@@ -298,6 +306,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mFastScroller = findViewById(R.id.fast_scroller);
         mFastScroller.setPopupView(findViewById(R.id.fast_scroller_popup));
         mFastScrollLetterLayout = findViewById(R.id.scroll_letter_layout);
+        mOneUiPageIndicator = findViewById(R.id.all_apps_page_indicator);
         mFastScroller.setVisibility(mShowFastScroller ? VISIBLE : INVISIBLE);
         mFastScrollLetterLayout.setVisibility(mShowFastScroller ? VISIBLE : INVISIBLE);
         setClipChildren(false);
@@ -363,6 +372,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     () -> StringCacheRepository.getStringCache(getContext())
                             .forEach(mActivityContext.getUiExecutor(), c -> updateWorkUI()));
         }
+        updateOneUiPageIndicatorState();
     }
 
     @Override
@@ -442,7 +452,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (!mSearchTransitionController.isRunning() && goingToSearch == isSearching()) {
             return;
         }
-        mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
+        mFastScroller.setVisibility(goingToSearch || !mShowFastScroller ? INVISIBLE : VISIBLE);
         if (goingToSearch) {
             // Fade out the button to pause work apps.
             mWorkManager.onActivePageChanged(SEARCH);
@@ -484,7 +494,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return true;
         }
         AllAppsRecyclerView rv = getActiveRecyclerView();
-        if (rv == null) {
+        if (rv == null || rv.getParent() == null || rv.getWindowId() == null) {
             return true;
         }
         if (rv.getScrollbar() != null
@@ -492,8 +502,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 && dragLayer.isEventOverView(rv.getScrollbar(), ev)) {
             return false;
         }
+        View visibleContainer = getVisibleContainerView();
         // Scroll if not within the container view (e.g. over large-screen scrim).
-        if (!dragLayer.isEventOverView(getVisibleContainerView(), ev)) {
+        if (visibleContainer == null || visibleContainer.getWindowId() == null
+                || !dragLayer.isEventOverView(visibleContainer, ev)) {
             return true;
         }
         return rv.shouldContainerScroll(ev, dragLayer);
@@ -640,11 +652,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private void rebindAdaptersInternal(boolean force) {
         Log.d(TAG, "rebindAdapters: force: " + force);
+        String previousStyle = mAppDrawerStyle;
+        updateAppDrawerStyle();
+        force |= !previousStyle.equals(mAppDrawerStyle);
+        force |= AppDrawerStyle.isVerticalPaged(mAppDrawerStyle);
         if (mSearchTransitionController.isRunning()) {
             mRebindAdaptersAfterSearchAnimation = true;
             return;
         }
         updateSearchResultsVisibility();
+        updateAppsPerRowState(mActivityContext.getDeviceProfile(), force);
 
         boolean showTabs = shouldShowTabs();
         if (showTabs == mUsingTabs && !force) {
@@ -658,7 +675,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         replaceAppsRVContainer(showTabs);
         mUsingTabs = showTabs;
 
-        mAllAppsStore.unregisterIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
+        unregisterMainIconContainers();
         mAllAppsStore.unregisterIconContainer(mAH.get(AdapterHolder.WORK).mRecyclerView);
         mAllAppsStore.unregisterIconContainer(mAH.get(AdapterHolder.SEARCH).mRecyclerView);
 
@@ -696,17 +713,30 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             if (mHeader.isSetUp()) {
                 onActivePageChanged(mViewPager.getNextPage());
             }
+        } else if (AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)) {
+            mainRecyclerView = null;
+            workRecyclerView = null;
+            mAH.get(AdapterHolder.WORK).mRecyclerView = null;
+            bindOneUiPagedView();
         } else {
             mainRecyclerView = findViewById(R.id.apps_list_view);
             workRecyclerView = null;
             mAH.get(AdapterHolder.MAIN).setup(mainRecyclerView, mPersonalMatcher);
             mAH.get(AdapterHolder.WORK).mRecyclerView = null;
         }
-        setUpCustomRecyclerViewPool(
-                mainRecyclerView,
-                workRecyclerView,
-                mActivityContext.getActivityComponent().getSharedAppsPool());
+        configureStyleForMainRecyclerView(mainRecyclerView);
+        mShowFastScroller = shouldShowFastScroller();
+        mFastScroller.setVisibility(mShowFastScroller ? VISIBLE : INVISIBLE);
+        mFastScrollLetterLayout.setVisibility(mShowFastScroller ? VISIBLE : INVISIBLE);
+
+        if (mainRecyclerView != null) {
+            setUpCustomRecyclerViewPool(
+                    mainRecyclerView,
+                    workRecyclerView,
+                    mActivityContext.getActivityComponent().getSharedAppsPool());
+        }
         setupHeader();
+        applyOneUiPagePadding();
 
         if (isSearchBarAtBottom()) {
             // Keep the scroller above the search bar.
@@ -728,7 +758,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             scrollerLayoutParams.bottomMargin = 0;
         }
 
-        mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
+        registerMainIconContainers();
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.WORK).mRecyclerView);
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.SEARCH).mRecyclerView);
     }
@@ -762,9 +792,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             }
         }
         View oldView = getAppsRecyclerViewContainer();
+        clearOneUiPaging();
         int index = indexOfChild(oldView);
         removeView(oldView);
-        int layout = showTabs ? R.layout.all_apps_tabs : R.layout.all_apps_rv_layout;
+        int layout = showTabs ? R.layout.all_apps_tabs
+                : AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)
+                        ? R.layout.all_apps_oneui_paged_layout
+                        : R.layout.all_apps_rv_layout;
         final View rvContainer = getLayoutInflater().inflate(layout, this, false);
         addView(rvContainer, index);
         if (showTabs) {
@@ -790,6 +824,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             mWorkManager.detachWorkUtilityViews();
             mViewPager = null;
+            mOneUiPagedView = AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)
+                    ? (OneUiPagedAllAppsView) rvContainer : null;
+            if (mOneUiPagedView != null) {
+                mOneUiPagedView.setApps(Arrays.asList(mAllAppsStore.getApps()));
+                mOneUiPagedView.setPageIndicator(mOneUiPageIndicator);
+                mOneUiPageIndicator.setVisibility(VISIBLE);
+            }
         }
 
         removeCustomRules(rvContainer);
@@ -800,6 +841,41 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             layoutBelowSearchContainer(rvContainer, showTabs);
             layoutBelowSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
+        }
+
+        if (mOneUiPageIndicator != null && mOneUiPageIndicator.getLayoutParams() instanceof RelativeLayout.LayoutParams) {
+            RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) mOneUiPageIndicator.getLayoutParams();
+            if (isSearchBarAtBottom()) {
+                lp.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+                lp.addRule(RelativeLayout.ABOVE, R.id.search_container_all_apps);
+                lp.bottomMargin = 0;
+                mOneUiPageIndicator.setTranslationY(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24, getContext().getResources().getDisplayMetrics()));
+            } else {
+                lp.removeRule(RelativeLayout.ABOVE);
+                lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+                lp.bottomMargin = getContext().getResources().getDimensionPixelSize(R.dimen.all_apps_page_indicator_bottom_margin);
+                mOneUiPageIndicator.setTranslationY(0);
+            }
+            mOneUiPageIndicator.setLayoutParams(lp);
+        }
+
+        if (AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)
+                && rvContainer.getLayoutParams() instanceof RelativeLayout.LayoutParams) {
+            RelativeLayout.LayoutParams rvLp = (RelativeLayout.LayoutParams) rvContainer.getLayoutParams();
+            if (mOneUiPageIndicator != null && mOneUiPageIndicator.getVisibility() == VISIBLE) {
+                int indicatorHeight = getContext().getResources().getDimensionPixelSize(
+                        R.dimen.workspace_page_indicator_height);
+                int indicatorMargin;
+                if (isSearchBarAtBottom()) {
+                    indicatorMargin = 0;
+                } else {
+                    indicatorMargin = indicatorHeight
+                            + getContext().getResources().getDimensionPixelSize(
+                                    R.dimen.all_apps_page_indicator_bottom_margin);
+                }
+                rvLp.bottomMargin = Math.max(rvLp.bottomMargin, indicatorMargin);
+            }
+            rvContainer.setLayoutParams(rvLp);
         }
 
         updateSearchResultsVisibility();
@@ -842,6 +918,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             layoutBelowSearchContainer(mHeader, false /* includeTabsMargin */);
         }
+        applyOneUiPagePadding();
     }
 
     /**
@@ -902,6 +979,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     protected int getHeaderColor(float blendRatio) {
+        if (AppDrawerStyle.isFullscreen(mAppDrawerStyle)) {
+            return android.graphics.Color.TRANSPARENT;
+        }
         int opacity = getDrawerOpacity();
         return isBackgroundBlurEnabled()
                 ? ColorUtils.setAlphaComponent(mHeaderProtectionColor,
@@ -1041,9 +1121,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         layoutParams.removeRule(RelativeLayout.BELOW);
     }
 
-    protected BaseAllAppsAdapter createAdapter(AlphabeticalAppsList appsList) {
+    protected BaseAllAppsAdapter createAdapter(AlphabeticalAppsList appsList, int adapterType) {
         return new AllAppsGridAdapter(mActivityContext, getLayoutInflater(), appsList,
-                mMainAdapterProvider);
+                mMainAdapterProvider, adapterType == AdapterHolder.MAIN);
     }
 
     public boolean isInAllApps() {
@@ -1112,10 +1192,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
+        updateAppsPerRowState(dp, true);
         for (AdapterHolder holder : mAH) {
-            holder.mAdapter.setAppsPerRow(dp.getAllAppsProfile().getNumShownAllAppsColumns());
-            holder.mAppsList.setNumAppsPerRowAllApps(
-                    dp.getAllAppsProfile().getNumShownAllAppsColumns());
             if (holder.mRecyclerView != null) {
                 // Remove all views and clear the pool, while keeping the data same. After this
                 // call, all the viewHolders will be recreated.
@@ -1123,6 +1201,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 holder.mRecyclerView.getRecycledViewPool().clear();
             }
         }
+        if (mOneUiPagedView != null) {
+            bindOneUiPagedView();
+            applyOneUiPagePadding();
+        }
+        updateOneUiPageIndicator();
 
         int navBarScrimColor = Themes.getNavBarScrimColor(mActivityContext);
         if (mNavBarScrimPaint.getColor() != navBarScrimColor) {
@@ -1134,6 +1217,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @VisibleForTesting
     public void onAppsUpdated() {
         Log.d(TAG, "onAppsUpdated; number of apps: " + mAllAppsStore.getApps().length);
+        mAH.forEach(holder -> {
+            if (holder.mAppsList != null) {
+                holder.mAppsList.onAppsUpdated();
+            }
+        });
         initProfileStatus();
         if (!isSearching()) {
             rebindAdapters();
@@ -1144,6 +1232,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mHasPrivateApps) {
             mPrivateProfileManager.reset();
         }
+        updateOneUiPageIndicator();
 
         mActivityContext.getStatsLogManager().logger()
                 .withCardinality(mAllAppsStore.getApps().length)
@@ -1228,7 +1317,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /** The current apps recycler view in the container. */
     private AllAppsRecyclerView getActiveAppsRecyclerView() {
         if (!mUsingTabs || isPersonalTab()) {
-            return mAH.get(AdapterHolder.MAIN).mRecyclerView;
+            AllAppsRecyclerView recyclerView = mAH.get(AdapterHolder.MAIN).mRecyclerView;
+            if (recyclerView == null && mOneUiPagedView != null) {
+                recyclerView = mOneUiPagedView.getCurrentRecyclerView();
+            }
+            return recyclerView;
         } else {
             return mAH.get(AdapterHolder.WORK).mRecyclerView;
         }
@@ -1246,7 +1339,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * hidden while searching.
      */
     public ViewGroup getAppsRecyclerViewContainer() {
-        return mViewPager != null ? mViewPager : findViewById(R.id.apps_list_view);
+        if (mViewPager != null) {
+            return mViewPager;
+        }
+        if (mOneUiPagedView != null) {
+            return mOneUiPagedView;
+        }
+        return findViewById(R.id.apps_list_view);
     }
 
     /** The RV for search results, which is hidden while A-Z apps are visible. */
@@ -1334,6 +1433,26 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (AppDrawerStyle.isFullscreen(mAppDrawerStyle)
+                && child == getAppsRecyclerViewContainer()
+                && mSearchContainer != null
+                && mSearchContainer.getVisibility() == VISIBLE
+                && isSearchBarAtBottom()) {
+            // Keep the list from scrolling underneath the bottom search bar.
+            float searchTop = mSearchContainer.getTop() + mSearchContainer.getTranslationY();
+            if (searchTop > child.getTop()) {
+                int saveCount = canvas.save();
+                canvas.clipRect(child.getLeft(), child.getTop(), child.getRight(), (int) searchTop);
+                boolean result = super.drawChild(canvas, child, drawingTime);
+                canvas.restoreToCount(saveCount);
+                return result;
+            }
+        }
+        return super.drawChild(canvas, child, drawingTime);
+    }
+
     protected void setScrollbarVisibility(boolean visible) {
         AllAppsRecyclerView rv = getActiveRecyclerView();
         if (rv != null && rv.getScrollbar() != null) {
@@ -1354,18 +1473,135 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mHeader.isSetUp()) {
             mHeader.setActiveRV(getCurrentPage());
         }
+        updateOneUiPageIndicatorState();
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        int bottomPadding = AppDrawerStyle.isVerticalPaged(mAppDrawerStyle) ? 0 : Math.max(mInsets.bottom, mNavBarScrimHeight);
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.bottom = bottomPadding;
             adapterHolder.mPadding.left = grid.getAllAppsProfile().getPadding().left;
             adapterHolder.mPadding.right = grid.getAllAppsProfile().getPadding().right;
             adapterHolder.applyPadding();
         });
+        applyOneUiPagePadding();
     }
 
+
+    private void updateAppDrawerStyle() {
+        mAppDrawerStyle = AppDrawerStyle.get(getContext());
+        if (mBottomSheetHandleArea != null) {
+            mBottomSheetHandleArea.setVisibility(
+                    AppDrawerStyle.isSheetless(mAppDrawerStyle) ? GONE : VISIBLE);
+        }
+    }
+
+    private boolean shouldShowFastScroller() {
+        if (!LauncherPrefs.DRAWER_SCROLLBAR.get(getContext())) {
+            return false;
+        }
+        return !AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)
+                && !AppDrawerStyle.isIos(mAppDrawerStyle);
+    }
+
+    private void updateAppsPerRowState(@NonNull DeviceProfile dp, boolean refreshAdapterItems) {
+        int appsPerRow = dp.getAllAppsProfile().getNumShownAllAppsColumns();
+        for (AdapterHolder holder : mAH) {
+            int effectiveAppsPerRow = holder.mType != AdapterHolder.SEARCH && AppDrawerStyle.isHorizontalList(mAppDrawerStyle) ? 1 : appsPerRow;
+            holder.mAdapter.setAppsPerRow(appsPerRow);
+            holder.mAppsList.setNumAppsPerRowAllApps(effectiveAppsPerRow);
+            if (refreshAdapterItems) {
+                holder.mAppsList.updateAdapterItems();
+            }
+        }
+    }
+
+    private void clearOneUiPaging() {
+        mOneUiPagedView = null;
+    }
+
+    private void configureStyleForMainRecyclerView(@Nullable AllAppsRecyclerView mainRecyclerView) {
+        if (!AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)) {
+            updateOneUiPageIndicatorState();
+            return;
+        }
+        bindOneUiPagedView();
+        updateOneUiPageIndicator();
+    }
+
+    private void bindOneUiPagedView() {
+        if (mOneUiPagedView == null) {
+            return;
+        }
+        mOneUiPagedView.setPageIndicator(mOneUiPageIndicator);
+        mOneUiPagedView.setOnActivePageChangedListener((recyclerView, page) -> {
+            mAH.get(AdapterHolder.MAIN).mRecyclerView = recyclerView;
+            if (mHeader != null && mHeader.isSetUp()) {
+                mHeader.updateMainRV(recyclerView);
+            }
+            updateOneUiPageIndicator();
+        });
+        mOneUiPagedView.setApps(getOneUiApps());
+        mAH.get(AdapterHolder.MAIN).mRecyclerView = mOneUiPagedView.getCurrentRecyclerView();
+        mOneUiPagedView.post(this::updateOneUiPageIndicator);
+    }
+
+    private void applyOneUiPagePadding() {
+        if (mOneUiPagedView == null) {
+            return;
+        }
+        mOneUiPagedView.setPagePadding(mAH.get(AdapterHolder.MAIN).mPadding);
+    }
+
+    private List<AppInfo> getOneUiApps() {
+        List<AppInfo> apps = new ArrayList<>();
+        for (AdapterItem item : mAH.get(AdapterHolder.MAIN).mAppsList.getAdapterItems()) {
+            if (BaseAllAppsAdapter.isIconViewType(item.viewType) && item.itemInfo != null) {
+                apps.add(item.itemInfo);
+            }
+        }
+        return apps;
+    }
+
+    private void registerMainIconContainers() {
+        if (mOneUiPagedView != null) {
+            for (AllAppsRecyclerView recyclerView : mOneUiPagedView.getRecyclerViews()) {
+                mAllAppsStore.registerIconContainer(recyclerView);
+            }
+            return;
+        }
+        mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
+    }
+
+    private void unregisterMainIconContainers() {
+        if (mOneUiPagedView != null) {
+            for (AllAppsRecyclerView recyclerView : mOneUiPagedView.getRecyclerViews()) {
+                mAllAppsStore.unregisterIconContainer(recyclerView);
+            }
+        }
+        mAllAppsStore.unregisterIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
+    }
+
+    private void updateOneUiPageIndicator() {
+        if (mOneUiPageIndicator == null) {
+            return;
+        }
+        int pageCount = mOneUiPagedView == null ? 0 : mOneUiPagedView.getPageCount();
+        mOneUiPageIndicator.setMarkersCount(Math.max(1, pageCount));
+        mOneUiPageIndicator.setActiveMarker(mOneUiPagedView == null ? 0 : mOneUiPagedView.getNextPage());
+        updateOneUiPageIndicatorState();
+    }
+
+    private void updateOneUiPageIndicatorState() {
+        if (mOneUiPageIndicator == null) {
+            return;
+        }
+        boolean visible = AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)
+                && !isSearching()
+                && mOneUiPagedView != null
+                && mOneUiPagedView.getPageCount() > 1;
+        mOneUiPageIndicator.setVisibility(visible ? VISIBLE : GONE);
+    }
     private void setDeviceManagementResources() {
         StringCache cache = mActivityContext.getStringCache();
         if (cache != null) {
@@ -1381,7 +1617,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * Returns true if the container has work apps.
      */
     public boolean shouldShowTabs() {
-        return mHasWorkApps;
+        return mHasWorkApps && AppDrawerStyle.isNormal(mAppDrawerStyle);
     }
 
     // Used by tests only
@@ -1537,6 +1773,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             Canvas canvas, float scale, @Px int bottomOffsetPx) {
         final View panel = mBottomSheetBackground;
         final float translationY = ((View) panel.getParent()).getTranslationY();
+        if (AppDrawerStyle.isSheetless(mAppDrawerStyle)) {
+            mHeaderPaint.setColor(getBackgroundColor());
+            canvas.drawRect(0, translationY, ((View) getParent()).getWidth(),
+                    panel.getBottom() + bottomOffsetPx, mHeaderPaint);
+            return;
+        }
 
         final float horizontalScaleOffset = (1 - scale) * panel.getWidth() / 2;
         final float verticalScaleOffset = (1 - scale) * (panel.getHeight() - getHeight() / 2);
@@ -1761,7 +2003,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         AdapterHolder(int type, AlphabeticalAppsList appsList) {
             mType = type;
             mAppsList = appsList;
-            mAdapter = createAdapter(mAppsList);
+            mAdapter = createAdapter(mAppsList, mType);
             mAppsList.setAdapter(mAdapter);
             mLayoutManager = mAdapter.getLayoutManager();
         }

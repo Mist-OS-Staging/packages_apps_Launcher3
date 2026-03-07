@@ -11,4 +11,5 @@
     <dimen name="compact_search_bar_text_end_gap">20dp</dimen>
     <dimen name="compact_search_bar_text_size">16sp</dimen>
     <dimen name="wallpaper_carousel_height">120dp</dimen>
+    <dimen name="all_apps_page_indicator_bottom_margin">32dp</dimen>
 </resources>

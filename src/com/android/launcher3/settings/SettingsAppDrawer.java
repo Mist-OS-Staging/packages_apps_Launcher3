@@ -117,6 +117,7 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.APP_DRAWER_SORT_MODE.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.APP_DRAWER_STYLE.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DRAWER_SCROLLBAR.getSharedPrefKey().equals(key)) {
             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
         }

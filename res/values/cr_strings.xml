@@ -192,4 +192,11 @@
     <string name="wallpaper_carousel_summary">Quickly switch wallpapers from the long-press menu</string>
     <string name="wallpaper_carousel_lockscreen_title">Apply to lock screen</string>
     <string name="wallpaper_carousel_lockscreen_summary">Set the same wallpaper on the lock screen</string>
+    <string name="drawer_style_title">App drawer style</string>
+    <string name="drawer_style_normal">Normal (bottom sheet)</string>
+    <string name="drawer_style_legacy">Legacy fullscreen</string>
+    <string name="drawer_style_list">List style</string>
+    <string name="drawer_style_oneui">OneUI style (paged)</string>
+    <string name="drawer_style_ios">iOS style (homescreen only)</string>
+    <string name="auto_add_shortcuts_forced_ios_summary">Enabled automatically while iOS style is active</string>
 </resources>

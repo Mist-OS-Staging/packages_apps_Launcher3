@@ -46,6 +46,8 @@ import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.SessionCommitReceiver;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.R;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.settings.expressive.ExpressiveSettingsActivity;
@@ -213,6 +215,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
         private Preference mNotificationPermissionPref;
         private static final int REQUEST_SMARTSPACE_CALENDAR = 42;
         private static final int REQUEST_SMARTSPACE_BLUETOOTH = 43;
+        private SwitchPreferenceCompat mAutoAddIconsPref;
 
         @Override
         public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -247,6 +250,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             PreferenceScreen screen = getPreferenceScreen();
             initPreferences(screen);
 
+            mAutoAddIconsPref = screen.findPreference(SessionCommitReceiver.ADD_ICON_PREFERENCE_KEY);
             Preference clearHomeScreenPref = screen.findPreference("pref_clear_home_screen");
             if (clearHomeScreenPref != null) {
                 clearHomeScreenPref.setOnPreferenceClickListener(pref -> {
@@ -264,6 +268,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             mShowGoogleAppPref = screen.findPreference(KEY_MINUS_ONE);
             updateIsGoogleAppEnabled();
             updateQsbStylePrefs();
+            updateAutoAddIconsPreferenceState();
 
             if (!VibratorWrapper.INSTANCE.get(getContext()).hasVibrator()) {
                 PreferenceCategory generalCategory = (PreferenceCategory) findPreference(KEY_GENERAL_CATEGORY);
@@ -375,6 +380,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
                 }
             }
             updateIsGoogleAppEnabled();
+            updateAutoAddIconsPreferenceState();
 
             if (mRestartOnResume) {
                 recreateActivityNow();
@@ -644,6 +650,24 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             return position >= 0 ? new PreferenceHighlighter(
                     list, position, screen.findPreference(mHighLightKey))
                     : null;
+        }
+
+        private void updateAutoAddIconsPreferenceState() {
+            if (mAutoAddIconsPref == null || getContext() == null) {
+                return;
+            }
+            boolean iosStyle = AppDrawerStyle.isIos(AppDrawerStyle.get(getContext()));
+            if (iosStyle) {
+                mAutoAddIconsPref.setChecked(true);
+                LauncherPrefs.getPrefs(getContext()).edit()
+                        .putBoolean(SessionCommitReceiver.ADD_ICON_PREFERENCE_KEY, true)
+                        .apply();
+                mAutoAddIconsPref.setEnabled(false);
+                mAutoAddIconsPref.setSummary(R.string.auto_add_shortcuts_forced_ios_summary);
+            } else {
+                mAutoAddIconsPref.setEnabled(true);
+                mAutoAddIconsPref.setSummary(R.string.auto_add_shortcuts_description);
+            }
         }
     }
 }
