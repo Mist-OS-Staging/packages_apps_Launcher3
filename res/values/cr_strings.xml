@@ -24,4 +24,7 @@
     <string name="drawer_open_keyboard_summary">Open keyboard whenever app drawer becomes visible</string>
     <string name="all_apps_dark_text_title">Dark app labels</string>
     <string name="all_apps_dark_text_summary">Always use dark text for app labels in the app drawer</string>
+    <string name="app_drawer_sort_alphabetical">Sort alphabetically</string>
+    <string name="app_drawer_sort_install_date">Sort by install date</string>
+    <string name="app_drawer_sort_usage">Sort by usage</string>
 </resources>
