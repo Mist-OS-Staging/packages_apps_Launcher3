@@ -22,6 +22,7 @@ import static android.view.View.MeasureSpec.makeMeasureSpec;
 import static com.android.launcher3.icons.IconNormalizer.ICON_VISIBLE_AREA_FACTOR;
 
 import android.animation.ValueAnimator;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
@@ -32,12 +33,14 @@ import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.text.Selection;
 import android.text.SpannableStringBuilder;
 import android.text.method.TextKeyListener;
 import android.util.AttributeSet;
 import android.view.CrossWindowBlurListeners;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
@@ -53,6 +56,7 @@ import com.android.launcher3.ExtendedEditText;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.qsb.QsbContainerView;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsStore;
@@ -60,6 +64,7 @@ import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.allapps.SearchUiManager;
 import com.android.launcher3.anim.KeyboardInsetAnimationCallback;
+import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.search.universal.UniversalSearchAlgorithm;
 import com.android.launcher3.util.ApiWrapper;
@@ -98,7 +103,16 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     private AllAppsSearchBarConfig.Placement mPlacement = AllAppsSearchBarConfig.Placement.TOP;
     private AllAppsSearchBarConfig.Appearance mAppearance = AllAppsSearchBarConfig.Appearance.DEFAULT;
 
+    private static final int ACTION_NONE = 0;
+    private static final int ACTION_GOOGLE = 1;
+    private static final int ACTION_VOICE = 2;
+    private static final int ACTION_LENS = 3;
+
     private Drawable mSearchIcon;
+    private boolean mGoogleStyle;
+    private boolean mHasGoogleApp;
+    private int mTouchAction = ACTION_NONE;
+    private boolean mTouchActionCancelled;
     private boolean mBlurEnabled;
     private final RenderNode mBlurNode = new RenderNode("searchBarBackdropBlur");
     private final Path mClipPath = new Path();
@@ -146,11 +160,113 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         mWidthExpansion = (mAppearance != null && mAppearance.isNarrow())
                 ? NARROW_IDLE_WIDTH_EXPANSION : ACTIVE_WIDTH_EXPANSION;
         updateBackgroundAlpha();
+        updateGoogleStyle();
+    }
+
+    private void updateGoogleStyle() {
+        Context context = getContext();
+        mHasGoogleApp = Utilities.isGSAEnabled(context);
+        mGoogleStyle = mHasGoogleApp && LauncherPrefs.DOCK_SEARCH.get(context)
+                && LauncherPrefs.get(context).get(LauncherPrefs.QSB_STYLE_GOOGLE);
+        if (mGoogleStyle) {
+            boolean themed = ThemeManager.INSTANCE.get(context).isMonoThemeEnabled();
+            Drawable start = context.getDrawable(themed
+                    ? R.drawable.ic_allapps_g_themed : R.drawable.ic_allapps_g_color);
+            Drawable end = context.getDrawable(themed
+                    ? R.drawable.ic_allapps_actions_themed : R.drawable.ic_allapps_actions_color);
+            setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, end, null);
+            setPaddingRelative(0, getPaddingTop(), 0, getPaddingBottom());
+        } else {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null);
+            setPaddingRelative(Utilities.dpToPx(56), getPaddingTop(), Utilities.dpToPx(20),
+                    getPaddingBottom());
+        }
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mTouchAction = getTouchAction(event);
+            mTouchActionCancelled = false;
+        }
+        if (mTouchAction != ACTION_NONE) {
+            if ((action == MotionEvent.ACTION_MOVE && getTouchAction(event) != mTouchAction)
+                    || action == MotionEvent.ACTION_POINTER_DOWN) {
+                mTouchActionCancelled = true;
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                int touchAction = mTouchAction;
+                mTouchAction = ACTION_NONE;
+                if (!mTouchActionCancelled && getTouchAction(event) == touchAction) {
+                    performSearchAction(touchAction);
+                }
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                mTouchAction = ACTION_NONE;
+            }
+            return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
+    private int getTouchAction(MotionEvent event) {
+        if (!mGoogleStyle) {
+            return ACTION_NONE;
+        }
+        float touchX = getLayoutDirection() == LAYOUT_DIRECTION_RTL
+                ? getWidth() - event.getX() : event.getX();
+        if (touchX < 0 || touchX > getWidth()
+                || event.getY() < 0 || event.getY() > getHeight()) {
+            return ACTION_NONE;
+        }
+        int slotWidth = getResources().getDimensionPixelSize(R.dimen.qsb_icon_tap_size);
+        if (touchX <= getPaddingStart() + slotWidth) {
+            return ACTION_GOOGLE;
+        }
+        int actionsStart = getWidth() - getPaddingEnd() - 2 * slotWidth;
+        if (touchX >= actionsStart) {
+            return touchX < actionsStart + slotWidth ? ACTION_VOICE : ACTION_LENS;
+        }
+        return ACTION_NONE;
+    }
+
+    private void performSearchAction(int action) {
+        Intent intent;
+        switch (action) {
+            case ACTION_GOOGLE:
+                intent = getContext().getPackageManager()
+                        .getLaunchIntentForPackage(Utilities.GSA_PACKAGE);
+                if (intent == null) {
+                    return;
+                }
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                break;
+            case ACTION_VOICE:
+                String searchPackage = QsbContainerView.getSearchWidgetPackageName(getContext());
+                if (searchPackage == null) {
+                    return;
+                }
+                intent = new Intent(Intent.ACTION_VOICE_COMMAND)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        .setPackage(searchPackage);
+                break;
+            case ACTION_LENS:
+                intent = new Intent(Intent.ACTION_VIEW)
+                        .setComponent(new ComponentName(Utilities.GSA_PACKAGE, Utilities.LENS_ACTIVITY))
+                        .setData(Uri.parse(Utilities.LENS_URI))
+                        .putExtra("LensHomescreenShortcut", true);
+                break;
+            default:
+                return;
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mLauncher.startActivitySafely(this, intent, null);
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        updateGoogleStyle();
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).setClipChildren(false);
         }
@@ -357,7 +473,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         CharSequence hint = getHint();
         boolean isRtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
 
-        if (isIdle && hint != null && hint.length() > 0) {
+        if (!mGoogleStyle && isIdle && hint != null && hint.length() > 0) {
             int iconSize = getSearchIconSize();
             int iconSpacing = (int) (8 * getResources().getDisplayMetrics().density);
             float hintWidth = getPaint().measureText(hint, 0, hint.length());
@@ -380,7 +496,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         super.onDraw(canvas);
         canvas.restoreToCount(save);
 
-        drawSearchIcon(canvas, isIdle);
+        if (!mGoogleStyle) {
+            drawSearchIcon(canvas, isIdle);
+        }
     }
 
     @Override
