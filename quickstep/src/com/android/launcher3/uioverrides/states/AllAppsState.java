@@ -18,6 +18,8 @@ package com.android.launcher3.uioverrides.states;
 import static com.android.launcher3.Utilities.shouldReduceWorkspaceBlurUsage;
 import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_ALLAPPS;
 
+import android.app.ActivityThread;
+import android.content.Context;
 import android.graphics.Color;
 
 import androidx.core.graphics.ColorUtils;
@@ -30,6 +32,7 @@ import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherUiState;
 import com.android.launcher3.R;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.views.ActivityContext;
@@ -140,9 +143,32 @@ public class AllAppsState extends LauncherState {
     }
 
     @Override
+    public PageAlphaProvider getWorkspacePageAlphaProvider(Launcher launcher) {
+        PageAlphaProvider superPageAlphaProvider = super.getWorkspacePageAlphaProvider(launcher);
+        return new PageAlphaProvider(superPageAlphaProvider.interpolator) {
+            @Override
+            public float getPageAlpha(int pageIndex) {
+                return isWorkspaceHidden(launcher)
+                        ? 0 : superPageAlphaProvider.getPageAlpha(pageIndex);
+            }
+        };
+    }
+
+    @Override
     public int getVisibleElements(LauncherUiState launcherUiState) {
-        return Flags.allAppsSurface() ? HOTSEAT_ICONS
-                : ALL_APPS_CONTENT | FLOATING_SEARCH_BAR | HOTSEAT_ICONS;
+        if (Flags.allAppsSurface()) {
+            return HOTSEAT_ICONS;
+        }
+        int elements = ALL_APPS_CONTENT | FLOATING_SEARCH_BAR;
+        if (!isWorkspaceHidden(ActivityThread.currentApplication())) {
+            elements |= HOTSEAT_ICONS;
+        }
+        return elements;
+    }
+
+    /** Fullscreen drawer styles cover the home screen, so there is nothing to keep behind them. */
+    private static boolean isWorkspaceHidden(Context context) {
+        return context != null && AppDrawerStyle.isFullscreen(context);
     }
 
     @Override
