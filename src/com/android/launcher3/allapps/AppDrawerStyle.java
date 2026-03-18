@@ -59,13 +59,9 @@ public final class AppDrawerStyle {
         return IOS.equals(style);
     }
 
-    /** Styles that cover the whole screen instead of being drawn as a bottom sheet. */
-    public static boolean isSheetless(String style) {
-        return isFullscreen(style) || isVerticalPaged(style);
-    }
-
+    /** Fullscreen styles cover the whole screen instead of being drawn as a bottom sheet. */
     public static boolean isFullscreen(String style) {
-        return FULLSCREEN.equals(style);
+        return FULLSCREEN.equals(style) || VERTICAL_PAGED.equals(style);
     }
 
     public static boolean isFullscreen(Context context) {

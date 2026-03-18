@@ -949,6 +949,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (PinnedAppsRowView.isCardStyle(getContext())) {
             invalidateHeader();
         }
+        if (AppDrawerStyle.isVerticalPaged(mAppDrawerStyle)) {
+            if (mHeaderColor != Color.TRANSPARENT || mTabsProtectionAlpha != 0) {
+                mHeaderColor = Color.TRANSPARENT;
+                mTabsProtectionAlpha = 0;
+                invalidateHeader();
+            }
+            return;
+        }
         float prog = Utilities.boundToRange((float) scrolledOffset / mHeaderThreshold, 0f, 1f);
         int headerColor = getHeaderColor(prog);
         int tabsAlpha = mHeader.getPeripheralProtectionHeight(/* expectedHeight */ false) == 0 ? 0
@@ -1498,7 +1506,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mAppDrawerStyle = AppDrawerStyle.get(getContext());
         if (mBottomSheetHandleArea != null) {
             mBottomSheetHandleArea.setVisibility(
-                    AppDrawerStyle.isSheetless(mAppDrawerStyle) ? GONE : VISIBLE);
+                    AppDrawerStyle.isFullscreen(mAppDrawerStyle) ? GONE : VISIBLE);
         }
     }
 
@@ -1779,7 +1787,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             Canvas canvas, float scale, @Px int bottomOffsetPx) {
         final View panel = mBottomSheetBackground;
         final float translationY = ((View) panel.getParent()).getTranslationY();
-        if (AppDrawerStyle.isSheetless(mAppDrawerStyle)) {
+        if (AppDrawerStyle.isFullscreen(mAppDrawerStyle)) {
             mHeaderPaint.setColor(getBackgroundColor());
             canvas.drawRect(0, translationY, ((View) getParent()).getWidth(),
                     panel.getBottom() + bottomOffsetPx, mHeaderPaint);
