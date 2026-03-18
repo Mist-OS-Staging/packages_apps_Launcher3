@@ -897,6 +897,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         int color = isBackgroundBlurEnabled()
                 ? mBottomSheetBackgroundColorOverBlur
                 : mBottomSheetBackgroundColorBlurFallback;
+        if (LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.get(getContext())) {
+            color = Utilities.isDarkTheme(getContext())
+                    ? LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.get(getContext())
+                    : LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.get(getContext());
+        }
         return ColorUtils.setAlphaComponent(color, getDrawerOpacity() * 255 / 100);
     }
 
