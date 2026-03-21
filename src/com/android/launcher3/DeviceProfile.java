@@ -247,7 +247,7 @@ public class DeviceProfile {
         mAllAppsCellHeightMultiplier = LauncherPrefs.ROW_HEIGHT.get(context) / 100f;
         mAllAppsIconText = LauncherPrefs.SHOW_DRAWER_LABELS.get(context);
 
-        overviewProfile = OverviewProfile.Factory.createOverviewProfile(res);
+        overviewProfile = OverviewProfile.Factory.createOverviewProfile(res, context);
 
         memInfoHeight = LauncherPrefs.RECENTS_MEMINFO.get(context) ? res.getDimensionPixelSize(
                 R.dimen.meminfo_claimed_height) : 0;
