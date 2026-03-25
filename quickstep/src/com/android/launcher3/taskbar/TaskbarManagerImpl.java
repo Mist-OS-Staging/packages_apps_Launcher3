@@ -155,6 +155,9 @@ public class TaskbarManagerImpl {
     public static final Uri GESTURE_NAVBAR_HEIGHT_MODE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_HEIGHT_MODE);
 
+    public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
+
     /** Hidden key behind the "keyboard navigation bar" toggle, shared with the framework. */
     public static final String SHOW_NAV_BAR_IME = "sysui_show_nav_bar_ime";
 
@@ -388,6 +391,8 @@ public class TaskbarManagerImpl {
         resolver.registerContentObserver(GESTURE_NAVBAR_HEIGHT_MODE_URI, false,
                 navbarSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.Secure.getUriFor(SHOW_NAV_BAR_IME), false,
+                navbarSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(GESTURE_NAVBAR_AUTO_HIDE_URI, false,
                 navbarSettingsObserver, UserHandle.USER_ALL);
         cleanupTasks.addTask(getTaskbarUiThread(),
                 () -> resolver.unregisterContentObserver(navbarSettingsObserver));
