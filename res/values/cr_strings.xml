@@ -5,4 +5,9 @@
     <string name="navbar_burn_in_protection_title">Navbar burn-in protection</string>
     <string name="navbar_burn_in_protection_summary">Periodically shift the navigation handle to prevent display burn-in</string>
     <string name="navbar_burn_in_interval_title">Shift interval</string>
+    <string name="freeform_gesture_title">Use gesture in recents to start freeform mode</string>
+    <string name="freeform_gesture_summary">Swipe up from the app and release at the top of the recents screen to trigger freeform mode</string>
+    <string name="freeform_gesture_progress_title">Freeform swipe threshold</string>
+    <string name="freeform_gesture_progress_summary">Lower values trigger freeform earlier, higher values require swiping closer to the top</string>
+    <string name="freeform_gesture_threshold_reached">Release to launch floating window</string>
 </resources>
