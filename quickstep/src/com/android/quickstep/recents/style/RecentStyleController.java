@@ -250,6 +250,8 @@ public class RecentStyleController implements SharedPreferences.OnSharedPreferen
                 return new MistifyStackLayout();
             case MIUI_HORIZONTAL:
                 return new HorizontalLayout();
+            case SCALE:
+                return new ScaleRecentLayout();
             case KAMI:
                 return new KamiRecentLayout();
             case OXYGEN:

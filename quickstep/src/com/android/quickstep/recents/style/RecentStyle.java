@@ -25,7 +25,8 @@ public enum RecentStyle {
     IOS("ios"),
     MIUI_HORIZONTAL("miui_horizontal"),
     KAMI("staple"),
-    OXYGEN("oxygen");
+    OXYGEN("oxygen"),
+    SCALE("stock");
 
     private final String mKey;
 
