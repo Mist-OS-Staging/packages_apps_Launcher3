@@ -530,6 +530,7 @@ public abstract class RecentsView<
     private final PointF mTempPointF = new PointF();
     private final Matrix mTempMatrix = new Matrix();
     private final Matrix mAnimMatrix = new Matrix();
+    private final Rect mTempTaskBoundsRect = new Rect();
     private final float[] mTempFloat = new float[1];
     private final ArraySet<OnScrollChangedListener> mScrollListeners = new ArraySet<>();
 
@@ -1333,15 +1334,19 @@ public abstract class RecentsView<
                     com.android.internal.util.mist.MistifyFluidMotionHelper.isFluidAnimationEnabled(getContext())
                             ? com.android.internal.util.mist.MistifyFluidMotionHelper.getSpringInterpolator()
                             : ACCELERATE_DECELERATE);
+            final int displayWidth =
+                    mContainer.getDeviceProfile().getDeviceProperties().getWidthPx();
+            final int displayHeight =
+                    mContainer.getDeviceProfile().getDeviceProperties().getHeightPx();
             appAnimator.addUpdateListener(valueAnimator -> {
                 float percent = valueAnimator.getAnimatedFraction();
                 SurfaceTransaction transaction = new SurfaceTransaction();
                 for (int i = apps.length - 1; i >= 0; --i) {
                     RemoteAnimationTarget app = apps[i];
 
-                    float dx = mContainer.getDeviceProfile().getDeviceProperties().getWidthPx() * (1 - percent) / 2
+                    float dx = displayWidth * (1 - percent) / 2
                             + app.screenSpaceBounds.left * percent;
-                    float dy = mContainer.getDeviceProfile().getDeviceProperties().getHeightPx() * (1 - percent) / 2
+                    float dy = displayHeight * (1 - percent) / 2
                             + app.screenSpaceBounds.top * percent;
                     mAnimMatrix.reset();
                     mAnimMatrix.setScale(percent, percent);
@@ -2352,16 +2357,20 @@ public abstract class RecentsView<
     }
 
     protected Rect getTaskBounds(TaskView taskView) {
+        Rect outRect = new Rect();
+        getTaskBounds(taskView, outRect);
+        return outRect;
+    }
+
+    protected void getTaskBounds(TaskView taskView, Rect outRect) {
         int selectedPage = indexOfChild(taskView);
         int primaryScroll = getPagedOrientationHandler().getPrimaryScroll(this);
         int selectedPageScroll = getScrollForPage(selectedPage);
         boolean isTopRow = mTopRowIdSet.contains(taskView.getTaskViewId());
-        Rect outRect = new Rect(
-                taskView.isGridTask() ? mLastComputedGridTaskSize : mLastComputedTaskSize);
+        outRect.set(taskView.isGridTask() ? mLastComputedGridTaskSize : mLastComputedTaskSize);
         outRect.offset(
                 -(primaryScroll - (selectedPageScroll + getOffsetFromScrollPosition(selectedPage))),
                 (int) (showAsGrid() && !isTopRow ? mTopBottomRowHeightDiff : 0));
-        return outRect;
     }
 
     /** Gets the last computed task size */
@@ -4159,7 +4168,7 @@ public abstract class RecentsView<
     private float getMaxHorizontalOffsetSize(int childIndex, int midpointIndex) {
         // First, get the position of the task relative to the midpoint. If there is no midpoint
         // then we just use the normal (centered) task position.
-        RectF taskPosition = mTempRectF;
+        RectF mTempTaskBoundsRect = mTempRectF;
         // Whether the task should be shifted to start direction (i.e. left edge for portrait, top
         // edge for landscape/seascape).
         boolean isStartShift;
@@ -4171,15 +4180,15 @@ public abstract class RecentsView<
                     + getPagedOrientationHandler().getPrimaryScroll(this)
                     - getScrollForPage(mCurrentPage);
 
-            getPersistentChildPosition(midpointIndex, midpointScroll, taskPosition);
-            float midpointStart = getPagedOrientationHandler().getStart(taskPosition);
+            getPersistentChildPosition(midpointIndex, midpointScroll, mTempTaskBoundsRect);
+            float midpointStart = getPagedOrientationHandler().getStart(mTempTaskBoundsRect);
 
-            getPersistentChildPosition(childIndex, midpointScroll, taskPosition);
+            getPersistentChildPosition(childIndex, midpointScroll, mTempTaskBoundsRect);
             // Assume child does not overlap with midPointChild.
-            isStartShift = getPagedOrientationHandler().getStart(taskPosition) < midpointStart;
+            isStartShift = getPagedOrientationHandler().getStart(mTempTaskBoundsRect) < midpointStart;
         } else {
             // Position the task at scroll position.
-            getPersistentChildPosition(childIndex, getScrollForPage(childIndex), taskPosition);
+            getPersistentChildPosition(childIndex, getScrollForPage(childIndex), mTempTaskBoundsRect);
             isStartShift = mIsRtl;
         }
 
@@ -4190,28 +4199,28 @@ public abstract class RecentsView<
         // desired position, and adjust the computed distance accordingly.
         float distanceToOffscreen;
         if (isStartShift) {
-            float desiredStart = -getPagedOrientationHandler().getPrimarySize(taskPosition);
-            distanceToOffscreen = -getPagedOrientationHandler().getEnd(taskPosition);
+            float desiredStart = -getPagedOrientationHandler().getPrimarySize(mTempTaskBoundsRect);
+            distanceToOffscreen = -getPagedOrientationHandler().getEnd(mTempTaskBoundsRect);
             if (mLastComputedTaskStartPushOutDistance == null) {
-                taskPosition.offsetTo(
+                mTempTaskBoundsRect.offsetTo(
                         getPagedOrientationHandler().getPrimaryValue(desiredStart, 0f),
                         getPagedOrientationHandler().getSecondaryValue(desiredStart, 0f));
-                getMatrix().mapRect(taskPosition);
+                getMatrix().mapRect(mTempTaskBoundsRect);
                 mLastComputedTaskStartPushOutDistance = getPagedOrientationHandler().getEnd(
-                        taskPosition) / getPagedOrientationHandler().getPrimaryScale(this);
+                        mTempTaskBoundsRect) / getPagedOrientationHandler().getPrimaryScale(this);
             }
             distanceToOffscreen -= mLastComputedTaskStartPushOutDistance;
         } else {
             float desiredStart = getPagedOrientationHandler().getPrimarySize(this);
             distanceToOffscreen = desiredStart - getPagedOrientationHandler().getStart(
-                    taskPosition);
+                    mTempTaskBoundsRect);
             if (mLastComputedTaskEndPushOutDistance == null) {
-                taskPosition.offsetTo(
+                mTempTaskBoundsRect.offsetTo(
                         getPagedOrientationHandler().getPrimaryValue(desiredStart, 0f),
                         getPagedOrientationHandler().getSecondaryValue(desiredStart, 0f));
-                getMatrix().mapRect(taskPosition);
+                getMatrix().mapRect(mTempTaskBoundsRect);
                 mLastComputedTaskEndPushOutDistance = (getPagedOrientationHandler().getStart(
-                        taskPosition) - desiredStart)
+                        mTempTaskBoundsRect) - desiredStart)
                         / getPagedOrientationHandler().getPrimaryScale(this);
             }
             distanceToOffscreen -= mLastComputedTaskEndPushOutDistance;
@@ -4231,7 +4240,7 @@ public abstract class RecentsView<
         }
 
         // First, get the position of the task relative to the top row.
-        Rect taskPosition = getTaskBounds(taskView);
+        getTaskBounds(taskView, mTempTaskBoundsRect);
 
         boolean isSelectedTaskTopRow = mTopRowIdSet.contains(getSelectedTaskView().getTaskViewId());
         boolean isChildTopRow = mTopRowIdSet.contains(taskView.getTaskViewId());
@@ -4242,9 +4251,9 @@ public abstract class RecentsView<
         // Next, calculate the distance to move the task off screen at scale = 1.
         float distanceToOffscreen = 0;
         if (isTopShift) {
-            distanceToOffscreen = -taskPosition.bottom;
+            distanceToOffscreen = -mTempTaskBoundsRect.bottom;
         } else if (isBottomShift) {
-            distanceToOffscreen = mContainer.getDeviceProfile().getDeviceProperties().getHeightPx() - taskPosition.top;
+            distanceToOffscreen = mContainer.getDeviceProfile().getDeviceProperties().getHeightPx() - mTempTaskBoundsRect.top;
         }
         return distanceToOffscreen * offsetProgress;
     }
