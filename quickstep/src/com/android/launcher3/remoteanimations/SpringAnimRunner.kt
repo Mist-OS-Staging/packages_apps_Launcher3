@@ -50,6 +50,7 @@ constructor(
 ) : OnUpdateListener {
 
     private val matrix = Matrix()
+    private val transaction = SurfaceTransaction()
     private val tmpPos = Point()
     private val currentAnimTargetRectF = RectF()
     private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
@@ -99,7 +100,6 @@ constructor(
 
     override fun onUpdate(currentRectF: RectF, progress: Float) {
         appTargets ?: return
-        val transaction = SurfaceTransaction()
         for (i in appTargets.indices.reversed()) {
             val target = appTargets[i]
             val builder = transaction.forSurface(target.leash)
