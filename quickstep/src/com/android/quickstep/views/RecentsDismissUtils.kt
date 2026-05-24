@@ -36,6 +36,7 @@ import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.util.DynamicResource
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.views.ActivityContext
+import com.android.quickstep.LockedTaskManager
 import com.android.quickstep.SystemUiProxy
 import com.android.quickstep.RecentTasksList
 import com.android.quickstep.util.PinnedTaskRepository
@@ -344,7 +345,9 @@ constructor(
      * group containing a pinned app is kept as a unit to avoid destroying its pinned task.
      */
     fun dismissAllTasks() {
-        if (!PinnedTaskRepository.hasPinnedApps(recentsView.context)) {
+        val lockedPackages =
+            LockedTaskManager.getInstance(recentsView.context).getLockedPackages()
+        if (!PinnedTaskRepository.hasPinnedApps(recentsView.context) && lockedPackages.isEmpty()) {
             dismissAllTasksInternal(null)
             return
         }
@@ -352,7 +355,10 @@ constructor(
         recentTasksList.getTaskKeys(Int.MAX_VALUE) { groups ->
             val removableIds = groups
                 .filterNot { group ->
-                    group.tasks.any { PinnedTaskRepository.isPinned(recentsView.context, it) }
+                    group.tasks.any {
+                        PinnedTaskRepository.isPinned(recentsView.context, it) ||
+                            it.key.packageName in lockedPackages
+                    }
                 }
                 .flatMap { group -> group.tasks.map { it.key.id } }
                 .filter { it >= 0 }

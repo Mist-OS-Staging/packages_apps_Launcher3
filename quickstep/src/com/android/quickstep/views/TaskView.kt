@@ -40,6 +40,7 @@ import android.view.ViewGroup
 import android.view.ViewStub
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
 import androidx.core.animation.doOnCancel
@@ -76,6 +77,8 @@ import com.android.launcher3.util.TransformingTouchDelegate
 import com.android.launcher3.util.ViewPool
 import com.android.launcher3.util.rects.set
 import com.android.quickstep.FullscreenDrawParams
+import com.android.quickstep.LockedTaskManager
+import com.android.quickstep.RecentsModel
 import com.android.quickstep.RemoteAnimationTargets
 import com.android.quickstep.RemoteTargetGluer.RemoteTargetHandle
 import com.android.quickstep.TaskOverlayFactory
@@ -326,6 +329,11 @@ constructor(
     var isEndQuickSwitchCuj = false
     var isBeingDraggedForDismissal = false
     var isBeingDismissed: Boolean = false
+    var isLocked: Boolean = false
+        private set
+
+    var lockedPackageName: String? = null
+        private set
 
     private val systemGestureExclusionRectList = listOf(Rect()) // We only need 1 exclusion Rect
 
@@ -768,6 +776,8 @@ constructor(
     override fun onRecycle() {
         isBeingDraggedForDismissal = false
         isBeingDismissed = false
+        isLocked = false
+        lockedPackageName = null
         resetPersistentViewTransforms()
         resetCustomStyleTransforms()
         visibility = VISIBLE
@@ -804,6 +814,14 @@ constructor(
 
     // TODO: Clip-out the icon region from the thumbnail, since they are overlapping.
     override fun hasOverlappingRendering() = false
+
+    fun updateLockState(packageName: String?) {
+        lockedPackageName = packageName
+        isLocked =
+            packageName != null &&
+                LockedTaskManager.getInstance(context).isPackageLocked(packageName)
+        taskContainers.forEach { (it.iconView as? IconAppChipView)?.setLockState(isLocked) }
+    }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
@@ -1131,6 +1149,7 @@ constructor(
                 }
             }
             setOrientationState(orientedState)
+            updateLockState(firstTask?.key?.packageName)
         }
 
     private fun applyThumbnailSplashAlpha() {
