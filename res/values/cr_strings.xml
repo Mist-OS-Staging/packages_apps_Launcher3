@@ -151,4 +151,5 @@
     <string name="widget_stack_swipe_vertical">Up / Down</string>
     <string name="lock_task_in_recents">Lock</string>
     <string name="unlock_task_from_recents">Unlock</string>
+    <string name="action_unlock">Unlock app in recents</string>
 </resources>

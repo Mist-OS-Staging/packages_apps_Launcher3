@@ -74,6 +74,8 @@ constructor(
     // Two textview so we can ellipsize the collapsed view and crossfade on expand to the full name.
     private var appTitle: TextView? = null
     private var isLockedInRecents = false
+    private var isAppLocked = false
+    private var defaultLabelColors: ColorStateList? = null
     private var isLayoutNaturalToLauncher = true
 
     private val backgroundRelativeLtrLocation = Rect()
@@ -139,8 +141,6 @@ constructor(
 
     private val viewTranslationY: MultiPropertyFactory<View> =
         MultiPropertyFactory(this, VIEW_TRANSLATE_Y, INDEX_COUNT_TRANSLATION, SUM_AGGREGATOR)
-
-    private var isShowingLockIcon = false
 
     // Width showing only the app icon and arrow. Max width should not be set to less than
     // this.
@@ -261,10 +261,42 @@ constructor(
     fun setLockedInRecents(locked: Boolean) {
         if (locked == isLockedInRecents) return
         isLockedInRecents = locked
+        updateTitleLockDrawable()
+        updatePinnedAccessibility()
+    }
+
+    /** Tints the chip while the app is locked in Recents. */
+    fun setLockState(isLocked: Boolean) {
+        if (isAppLocked == isLocked) return
+        isAppLocked = isLocked
+        val lockedColor = context.getColor(R.color.materialColorOnSecondaryContainer)
+        setBackgroundColor(
+            context.getColor(
+                if (isLocked) R.color.materialColorSecondaryContainer
+                else R.color.materialColorSurfaceBright
+            )
+        )
+        if (isLocked) {
+            if (defaultLabelColors == null) defaultLabelColors = appTitle?.textColors
+            appTitle?.setTextColor(lockedColor)
+        } else {
+            defaultLabelColors?.let { appTitle?.setTextColor(it) }
+        }
+        iconArrowView?.imageTintList =
+            if (isLocked) ColorStateList.valueOf(lockedColor) else null
+        updateTitleLockDrawable()
+    }
+
+    private fun updateTitleLockDrawable() {
         val title = appTitle ?: return
+        val iconRes =
+            when {
+                isAppLocked -> R.drawable.ic_protected_locked
+                isLockedInRecents -> R.drawable.ic_lock
+                else -> 0
+            }
         val lockIcon =
-            if (locked) ContextCompat.getDrawable(context, R.drawable.ic_lock)?.mutate()
-            else null
+            if (iconRes != 0) ContextCompat.getDrawable(context, iconRes)?.mutate() else null
         if (lockIcon != null) {
             val size = (14 * resources.displayMetrics.density).toInt()
             lockIcon.setBounds(0, 0, size, size)
@@ -272,7 +304,6 @@ constructor(
         }
         title.setCompoundDrawablesRelative(null, null, lockIcon, null)
         title.compoundDrawablePadding = (4 * resources.displayMetrics.density).toInt()
-        updatePinnedAccessibility()
     }
 
     private fun updatePinnedAccessibility() {
@@ -481,17 +512,14 @@ constructor(
             val textTranslationXWithRtl = if (isRtl) -textTranslationX else textTranslationX
             val arrowTranslationWithRtl = if (isRtl) -arrowTranslationX else arrowTranslationX
 
-            val expandAnimators = mutableListOf(
+            animator!!.playTogether(
                 backgroundAnimator,
                 ObjectAnimator.ofFloat(iconView, SCALE_X, iconViewScaling),
                 ObjectAnimator.ofFloat(iconView, SCALE_Y, iconViewScaling),
                 ObjectAnimator.ofFloat(appTitle, TRANSLATION_X, textTranslationXWithRtl),
                 ObjectAnimator.ofFloat(iconArrowView, TRANSLATION_X, arrowTranslationWithRtl),
+                ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, -1f),
             )
-            if (!isShowingLockIcon) {
-                expandAnimators.add(ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, -1f))
-            }
-            animator!!.playTogether(*expandAnimators.toTypedArray())
             status = AppChipStatus.Expanded
         } else {
             // Clip expanded text with reveal animation so it doesn't go beyond the edge of the menu
@@ -513,17 +541,14 @@ constructor(
                 )
             backgroundAnimator.addUpdateListener { invalidateOutline() }
 
-            val collapseAnimators = mutableListOf(
+            animator!!.playTogether(
                 expandedTextClipAnim,
                 backgroundAnimator,
                 ObjectAnimator.ofFloat(iconView, getScaleProperty(), 1f),
                 ObjectAnimator.ofFloat(appTitle, TRANSLATION_X, 0f),
                 ObjectAnimator.ofFloat(iconArrowView, TRANSLATION_X, 0f),
+                ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, 1f),
             )
-            if (!isShowingLockIcon) {
-                collapseAnimators.add(ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, 1f))
-            }
-            animator!!.playTogether(*collapseAnimators.toTypedArray())
             status = AppChipStatus.Collapsed
             sendToBack()
         }
@@ -675,25 +700,9 @@ constructor(
     fun reset() {
         setText(null)
         setDrawable(null)
-        // Recycled chips must not keep a previous task's lock icon.
-        if (isShowingLockIcon) setLockState(false)
+        // Recycled chips must not keep a previous task's locked look.
+        setLockState(false)
     }
-
-    fun setLockState(isLocked: Boolean) {
-        isShowingLockIcon = isLocked
-        if (isLocked) {
-            iconArrowView?.setImageResource(R.drawable.recents_locked)
-            iconArrowView?.imageTintList = ColorStateList.valueOf(
-                resources.getColor(R.color.recent_app_locked_icon_color, context.theme)
-            )
-            iconArrowView?.scaleY = 1f
-        } else {
-            iconArrowView?.setImageResource(R.drawable.ic_chevron_down)
-            iconArrowView?.imageTintList = null
-            iconArrowView?.scaleY = 1f
-        }
-    }
-
 
     enum class AppChipStatus {
         Expanded,
