@@ -10,4 +10,6 @@
     <string name="freeform_gesture_progress_title">Freeform swipe threshold</string>
     <string name="freeform_gesture_progress_summary">Lower values trigger freeform earlier, higher values require swiping closer to the top</string>
     <string name="freeform_gesture_threshold_reached">Release to launch floating window</string>
+    <string name="recents_task_corner_radius_title">Task corner radius</string>
+    <string name="recents_task_corner_radius_default">Default</string>
 </resources>
