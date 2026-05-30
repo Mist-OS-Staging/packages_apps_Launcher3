@@ -43,7 +43,8 @@ public final class KamiRecentLayout extends OverlapRecentLayout {
             return;
         }
 
-        float squish = (float) (Math.log10(1 + excess) * 12f);
+        // Never push a card further out than it already is, or it jumps when entering recents.
+        float squish = Math.min(excess, (float) (Math.log10(1 + excess) * 12f));
         float pullBack = distance - (stapleDistance + squish);
         outTransform.translationX = offset > 0 ? -pullBack : pullBack;
         outTransform.scale *= Math.max(0.75f, 1f - (excess / (cardWidth * 2.5f)) * 0.15f);
