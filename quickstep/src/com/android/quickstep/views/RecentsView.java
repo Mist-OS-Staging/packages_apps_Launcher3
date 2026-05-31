@@ -2431,6 +2431,10 @@ public abstract class RecentsView<
         int scroll = getPagedOrientationHandler().getPrimaryScroll(this);
         if (mRecentStyleController != null && mRecentStyleController.isCustomStyleActive()) {
             mRecentStyleController.updateCurveProperties(this, scroll);
+            // Custom styles scale the tasks, which changes the corner radius.
+            for (TaskView taskView : getTaskViews()) {
+                taskView.updateFullscreenParams();
+            }
         }
         mClearAllButton.onRecentsViewScroll(scroll, mOverviewGridEnabled);
 
