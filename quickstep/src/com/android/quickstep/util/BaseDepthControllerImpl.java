@@ -39,6 +39,7 @@ import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.statehandlers.BaseDepthController;
 import com.android.launcher3.statemanager.BaseState;
 import com.android.launcher3.statemanager.StatefulContainer;
+import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.ListenableRef;
 import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
@@ -126,6 +127,10 @@ public class BaseDepthControllerImpl<
     protected boolean mInEarlyWakeUp;
 
     protected boolean mWaitingOnSurfaceValidity;
+
+    /** Last zoom sent to the wallpaper, and the window it was sent for. */
+    private float mLastWallpaperZoom = -1f;
+    private IBinder mLastWallpaperZoomToken;
 
     private SurfaceControl mBlurSurface = null;
 
@@ -272,8 +277,16 @@ public class BaseDepthControllerImpl<
         }
 
         if (windowToken != null) {
-                mWallpaperManager.setWallpaperZoomOut(windowToken,
-                        LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer) ? wallpaperZoom : 1);
+            float zoom = LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer) ? wallpaperZoom : 1;
+            if (windowToken != mLastWallpaperZoomToken
+                    || Math.abs(mLastWallpaperZoom - zoom) >= 0.03f
+                    || (zoom == 0f && mLastWallpaperZoom != 0f)
+                    || (zoom == 1f && mLastWallpaperZoom != 1f)) {
+                Executors.UI_HELPER_EXECUTOR.execute(
+                        () -> mWallpaperManager.setWallpaperZoomOut(windowToken, zoom));
+                mLastWallpaperZoom = zoom;
+                mLastWallpaperZoomToken = windowToken;
+            }
         }
 
         if (!BlurUtils.supportsBlursOnWindows()) {
