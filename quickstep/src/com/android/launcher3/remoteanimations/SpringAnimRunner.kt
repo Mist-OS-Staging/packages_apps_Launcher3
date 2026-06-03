@@ -27,6 +27,7 @@ import com.android.launcher3.views.ActivityContext
 import com.android.quickstep.util.RectFSpringAnim.OnUpdateListener
 import com.android.quickstep.util.SurfaceTransaction
 import com.android.quickstep.util.SurfaceTransactionApplier
+import kotlin.math.abs
 
 /**
  * RectFSpringAnim update listener to be used for app to home animation.
@@ -70,6 +71,9 @@ constructor(
         RemoteAnimationCoordinateTransfer(activityContext)
 
     private var windowCornerRadius: Float? = null
+
+    // Last radius sent per target, to leave out changes too small to see.
+    private val lastCornerRadii = FloatArray(appTargets?.size ?: 0) { -1f }
 
     init {
         // transfer the coordinate based on animation target.
@@ -158,7 +162,12 @@ constructor(
                     .setMatrix(matrix)
                     .setWindowCrop(tmpRect)
                     .setAlpha(getWindowAlpha(progress))
-                    .setCornerRadius(windowCornerRadius ?: (getCornerRadius(progress) / scale))
+
+                val cornerRadius = windowCornerRadius ?: (getCornerRadius(progress) / scale)
+                if (abs(lastCornerRadii[i] - cornerRadius) >= 4f || progress >= 1f) {
+                    builder.setCornerRadius(cornerRadius)
+                    lastCornerRadii[i] = cornerRadius
+                }
             } else if (target.mode == RemoteAnimationTarget.MODE_OPENING) {
                 matrix.setTranslate(tmpPos.x.toFloat(), tmpPos.y.toFloat())
                 builder.setMatrix(matrix).setAlpha(1f)

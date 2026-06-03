@@ -74,7 +74,7 @@ class RemoteAnimationCoordinateTransfer(private val activity: ActivityContext) {
         val profile = activity.deviceProfile.deviceProperties
         val rotation = profile.rotationHint
         val widthPx = profile.widthPx
-        val heightPx = profile.widthPx
+        val heightPx = profile.heightPx
 
         val rotationDelta =
             if (toLauncher) RotationUtils.deltaRotation(taskRotation, rotation)
