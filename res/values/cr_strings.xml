@@ -165,4 +165,11 @@
     <string name="compact_search_bar_action_lens">Google Lens</string>
     <string name="compact_search_bar_action_mic">Voice search</string>
     <string name="compact_search_bar_action_gemini">Gemini</string>
+    <string name="rename_app_label">Rename</string>
+    <string name="rename_app_title">Enter app name</string>
+    <string name="app_renamed_successfully">App renamed</string>
+    <string name="rename_app_empty_error">App name cannot be empty</string>
+    <string name="rename_app_length_error">App name must be %1$d characters or less</string>
+    <string name="rename_app_reset">Reset</string>
+    <string name="rename_app_reset_message">Name reset to original</string>
 </resources>
