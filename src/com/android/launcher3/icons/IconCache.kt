@@ -62,13 +62,13 @@ import com.android.launcher3.model.data.PackageItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.pm.InstallSessionHelper
 import com.android.launcher3.pm.UserCache
-import com.android.launcher3.popup.SystemShortcut
 import com.android.launcher3.provider.LauncherDbUtils.asSequence
 import com.android.launcher3.shortcuts.ShortcutKey
 import com.android.launcher3.shortcuts.ShortcutRequest
 import com.android.launcher3.util.ApplicationInfoWrapper
 import com.android.launcher3.util.CancellableTask
 import com.android.launcher3.util.ComponentKey
+import com.android.launcher3.util.CustomAppNameStore
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
@@ -590,7 +590,7 @@ constructor(
         info.bitmap = entry.bitmap
         // A name the user gave the app replaces its label.
         if (info.itemType == Favorites.ITEM_TYPE_APPLICATION) {
-            SystemShortcut.getCustomName(context, info)?.let { info.title = it }
+            CustomAppNameStore.getCustomName(context, info)?.let { info.title = it }
         }
         // Clear any previously set appTitle, if the packageOverride is no longer valid
         info.appTitle = null
