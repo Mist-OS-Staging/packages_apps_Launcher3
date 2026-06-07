@@ -28,6 +28,7 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewDebug;
@@ -67,12 +68,13 @@ public class Hotseat extends CellLayout implements Insettable {
     public static final int ALPHA_CHANNEL_TASKBAR_STASH = 2;
     public static final int ALPHA_CHANNEL_ASSISTANT_VISIBILITY = 3;
     public static final int ALPHA_CHANNEL_WORKSPACE_UNLOCK = 4;
-    public static final int ALPHA_CHANNEL_CHANNELS_COUNT = 5;
+    public static final int ALPHA_CHANNEL_STATE_VISIBILITY = 5;
+    public static final int ALPHA_CHANNEL_CHANNELS_COUNT = 6;
 
     @Retention(RetentionPolicy.RUNTIME)
     @IntDef({ALPHA_CHANNEL_TASKBAR_ALIGNMENT, ALPHA_CHANNEL_PREVIEW_RENDERER,
             ALPHA_CHANNEL_TASKBAR_STASH, ALPHA_CHANNEL_ASSISTANT_VISIBILITY,
-            ALPHA_CHANNEL_WORKSPACE_UNLOCK})
+            ALPHA_CHANNEL_WORKSPACE_UNLOCK, ALPHA_CHANNEL_STATE_VISIBILITY})
     public @interface HotseatQsbAlphaId {
     }
 
@@ -102,6 +104,8 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private final @Nullable View mQsb;
 
+    private final boolean mIsCompactSearchBar;
+
     public Hotseat(Context context) {
         this(context, null);
     }
@@ -113,8 +117,14 @@ public class Hotseat extends CellLayout implements Insettable {
     public Hotseat(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
 
-        if (Utilities.showQSB(context)) {
-            mQsb = LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
+        mIsCompactSearchBar = LauncherPrefs.COMPACT_SEARCH_BAR.get(context)
+                && LauncherPrefs.DOCK_SEARCH.get(context)
+                && Utilities.isGSAEnabled(context);
+        if (mIsCompactSearchBar || Utilities.showQSB(context)) {
+            mQsb = mIsCompactSearchBar
+                    ? LayoutInflater.from(context)
+                            .inflate(R.layout.search_container_hotseat_compact, this, false)
+                    : LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
             addView(mQsb);
             if (mQsb instanceof Reorderable qsbReorderable) {
                 mQsbTranslationX = qsbReorderable.getTranslateDelegate()
@@ -290,7 +300,8 @@ public class Hotseat extends CellLayout implements Insettable {
             }
         } else {
             if (mQsb != null) {
-                mQsb.setVisibility(grid.isHotseatQsbEnabled() ? View.VISIBLE : View.GONE);
+                mQsb.setVisibility(mIsCompactSearchBar || grid.isHotseatQsbEnabled()
+                        ? View.VISIBLE : View.GONE);
             }
             lp.gravity = Gravity.BOTTOM;
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -298,6 +309,12 @@ public class Hotseat extends CellLayout implements Insettable {
         }
 
         Rect padding = grid.getHotseatLayoutPadding(getContext());
+        if (isCompactSearchBarEnabled() && !grid.isVerticalBarLayout()) {
+            int compactSearchSpace = grid.getHotseatProfile().getQsbHeight()
+                    + grid.getHotseatProfile().getQsbSpace();
+            lp.height += compactSearchSpace;
+            padding.top += compactSearchSpace;
+        }
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         setLayoutParams(lp);
         InsettableFrameLayout.dispatchInsets(this, insets);
@@ -343,8 +360,11 @@ public class Hotseat extends CellLayout implements Insettable {
 
         if (mQsb != null && mQsb.getVisibility() != View.GONE) {
             DeviceProfile dp = mActivity.getDeviceProfile();
+            int qsbWidth = isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()
+                    ? MeasureSpec.getSize(widthMeasureSpec)
+                    : dp.getHotseatQsbWidth();
             mQsb.measure(
-                    makeMeasureSpec(dp.getHotseatQsbWidth(), MeasureSpec.EXACTLY),
+                    makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
                     makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY)
             );
         }
@@ -370,6 +390,11 @@ public class Hotseat extends CellLayout implements Insettable {
 
         int height = b - t;
         int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        if (isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()) {
+            // The compact pill sits in the space added above the dock.
+            mQsb.layout(left, 0, right, qsbHeight);
+            return;
+        }
         int bottomOffset;
         int subtraction;
         if (dp.getHotseatProfile().isQsbInline()) {
@@ -417,6 +442,10 @@ public class Hotseat extends CellLayout implements Insettable {
         return mQsbAlphaChannels != null ? mQsbAlphaChannels.get(channelId) : null;
     }
 
+    public boolean isCompactSearchBarEnabled() {
+        return mIsCompactSearchBar;
+    }
+
     /**
      * Returns the QSB inside hotseat, or null if QSB is not enabled.
      */
@@ -447,7 +476,8 @@ public class Hotseat extends CellLayout implements Insettable {
                 "ALPHA_CHANNEL_PREVIEW_RENDERER",
                 "ALPHA_CHANNEL_TASKBAR_STASH",
                 "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
-                "ALPHA_CHANNEL_WORKSPACE_UNLOCK");
+                "ALPHA_CHANNEL_WORKSPACE_UNLOCK",
+                "ALPHA_CHANNEL_STATE_VISIBILITY");
         if (mQsbAlphaChannels != null) {
             mQsbAlphaChannels.dump(
                     prefix + "\t",
@@ -457,7 +487,8 @@ public class Hotseat extends CellLayout implements Insettable {
                     "ALPHA_CHANNEL_PREVIEW_RENDERER",
                     "ALPHA_CHANNEL_TASKBAR_STASH",
                     "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
-                    "ALPHA_CHANNEL_WORKSPACE_UNLOCK"
+                    "ALPHA_CHANNEL_WORKSPACE_UNLOCK",
+                    "ALPHA_CHANNEL_STATE_VISIBILITY"
             );
         }
     }

@@ -158,4 +158,6 @@
     <string name="unlock_app_prompt">Swipe down to unlock</string>
     <string name="lock_app_release_to_confirm">Release to lock</string>
     <string name="unlock_app_release_to_confirm">Release to unlock</string>
+    <string name="compact_search_bar_title">Compact search bar</string>
+    <string name="compact_search_bar_summary">Show a compact search pill above the app dock</string>
 </resources>

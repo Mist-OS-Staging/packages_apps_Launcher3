@@ -131,6 +131,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
         if (LauncherPrefs.SHOW_HOTSEAT_BG.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.HOTSEAT_OPACITY.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.QSB_STYLE_GOOGLE.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.SEARCH_RADIUS_SIZE.getSharedPrefKey().equals(key) ||
@@ -389,7 +390,8 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
 
         private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener =
                 (prefs, key) -> {
-                    if (LauncherPrefs.QSB_STYLE_GOOGLE.getSharedPrefKey().equals(key)) {
+                    if (LauncherPrefs.QSB_STYLE_GOOGLE.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey().equals(key)) {
                         updateQsbStylePrefs();
                     }
                     if (key == null || key.startsWith("pref_smartspace") || key.startsWith("pref_quickspace")) {
@@ -401,11 +403,13 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             boolean hasGoogleApp = Utilities.isGSAEnabled(getContext());
             boolean isGoogleStyle = hasGoogleApp && LauncherPrefs.get(getContext())
                     .get(LauncherPrefs.QSB_STYLE_GOOGLE);
+            boolean isCompact = LauncherPrefs.get(getContext())
+                    .get(LauncherPrefs.COMPACT_SEARCH_BAR);
 
             Preference googleStylePref =
                     findPreference(LauncherPrefs.QSB_STYLE_GOOGLE.getSharedPrefKey());
             if (googleStylePref != null) {
-                googleStylePref.setEnabled(hasGoogleApp);
+                googleStylePref.setEnabled(hasGoogleApp && !isCompact);
             }
 
             Preference musicSearchPref =
@@ -414,12 +418,19 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
                 musicSearchPref.setEnabled(hasGoogleApp);
             }
 
+            // The compact pill opens the Google app.
+            setQsbPrefEnabled(LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey(), hasGoogleApp);
+
             // Standard QSB controls — enabled when Google style is unavailable or disabled.
-            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_OPACITY.getSharedPrefKey(), !isGoogleStyle);
-            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_STROKE_WIDTH.getSharedPrefKey(), !isGoogleStyle);
-            setQsbPrefEnabled(LauncherPrefs.SEARCH_RADIUS_SIZE.getSharedPrefKey(), !isGoogleStyle);
+            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_OPACITY.getSharedPrefKey(),
+                    !isGoogleStyle || isCompact);
+            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_STROKE_WIDTH.getSharedPrefKey(),
+                    !isGoogleStyle || isCompact);
+            setQsbPrefEnabled(LauncherPrefs.SEARCH_RADIUS_SIZE.getSharedPrefKey(),
+                    !isGoogleStyle || isCompact);
             // Google/Pixel QSB controls — enabled only when Google style can actually be used.
-            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_GOOGLE_OPACITY.getSharedPrefKey(), isGoogleStyle);
+            setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_GOOGLE_OPACITY.getSharedPrefKey(),
+                    isGoogleStyle && !isCompact);
         }
 
         private void setQsbPrefEnabled(String key, boolean enabled) {
