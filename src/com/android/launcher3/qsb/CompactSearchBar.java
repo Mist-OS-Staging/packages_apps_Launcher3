@@ -401,7 +401,6 @@ public class CompactSearchBar extends FrameLayout
     }
 
     private void setUpClick() {
-        setOnClickListener(view -> handleSearchClick());
         if (mInner != null) {
             mInner.setOnClickListener(view -> handleSearchClick());
         }
