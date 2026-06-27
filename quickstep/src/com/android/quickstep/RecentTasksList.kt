@@ -39,7 +39,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.LooperExecutor
 import com.android.launcher3.util.OverviewReleaseFlags.enableLaterIsLockedCheck
-import com.android.quickstep.util.AxAppLockerHelper
+import com.android.quickstep.util.AxSandboxState
 import com.android.quickstep.RecentsModel.RecentTasksChangedListener
 import com.android.quickstep.SystemUiProxy.GetRecentTasksException
 import com.android.quickstep.recents.data.RecentTasksKeysDataSource
@@ -77,6 +77,7 @@ constructor(
     private val automationRepository: AutomationRepository,
     @LightweightBackground(UI) private val lightweightBackgroundExecutor: Executor,
     private val desktopState: DesktopState,
+    private val sandboxState: AxSandboxState,
 ) : RecentTasksKeysDataSource {
 
     private val keyguardManager: KeyguardManager? = context.getSystemService()
@@ -144,6 +145,10 @@ constructor(
             }
 
         tracker.addCloseable(sysUiProxy.recentTasksListeners.register(recentTasksListener))
+
+        val sandboxListener = Runnable { onRecentTasksChanged() }
+        sandboxState.addChangeListener(sandboxListener)
+        tracker.addCloseable { sandboxState.removeChangeListener(sandboxListener) }
     }
 
     /** Fetches the task keys skipping any local cache. */
@@ -368,7 +373,7 @@ constructor(
     }
 
     private fun isAppLocked(key: TaskKey, lockedUsers: SparseBooleanArray): Boolean =
-        AxAppLockerHelper.get().isAppLocked(key.packageName) || lockedUsers[key.userId]
+        sandboxState.hasAppLock(key.packageName) || lockedUsers[key.userId]
 
     private fun isTaskAutomated(taskKey: TaskKey): Boolean {
         if (!hideAutomatedTasksInOverview()) {
