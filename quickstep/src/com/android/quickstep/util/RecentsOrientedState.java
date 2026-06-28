@@ -23,6 +23,7 @@ import static android.view.Surface.ROTATION_180;
 import static android.view.Surface.ROTATION_270;
 import static android.view.Surface.ROTATION_90;
 
+import static com.android.launcher3.LauncherPrefs.ALLOW_ROTATION;
 import static com.android.launcher3.LauncherPrefs.FIXED_LANDSCAPE_MODE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
@@ -95,6 +96,8 @@ public class RecentsOrientedState implements LauncherPrefChangeListener {
     private static final int FLAG_MULTIPLE_ORIENTATION_SUPPORTED_BY_ACTIVITY = 1 << 0;
     // Multiple orientation is only supported if density is < 600
     private static final int FLAG_MULTIPLE_ORIENTATION_SUPPORTED_BY_DENSITY = 1 << 1;
+    // Whether the user allows the home screen to rotate
+    private static final int FLAG_HOME_ROTATION_ALLOWED_IN_PREFS = 1 << 2;
     // If the user has enabled system rotation
     private static final int FLAG_SYSTEM_ROTATION_ALLOWED = 1 << 3;
     // 1 << 4 is deprecated
@@ -313,7 +316,16 @@ public class RecentsOrientedState implements LauncherPrefChangeListener {
     public void onPrefChanged(String s) {
         if (LauncherPrefs.FIXED_LANDSCAPE_MODE.getSharedPrefKey().equals(s)) {
             updateFixedLandscapeSetting();
+        } else if (ALLOW_ROTATION.getSharedPrefKey().equals(s)) {
+            updateHomeRotationSetting();
         }
+    }
+
+    private void updateHomeRotationSetting() {
+        boolean homeRotationEnabled = LauncherPrefs.get(mContext).get(ALLOW_ROTATION);
+        setFlag(FLAG_HOME_ROTATION_ALLOWED_IN_PREFS, homeRotationEnabled);
+        SystemUiProxy.INSTANCE.get(mContext).setHomeRotationEnabled(
+                homeRotationEnabled && !LauncherPrefs.get(mContext).get(FIXED_LANDSCAPE_MODE));
     }
 
     private Unit updateAutoRotateSetting() {
@@ -322,13 +334,11 @@ public class RecentsOrientedState implements LauncherPrefChangeListener {
     }
 
     private void updateFixedLandscapeSetting() {
-        SystemUiProxy.INSTANCE.get(mContext).setHomeRotationEnabled(
-                !LauncherPrefs.get(mContext).get(FIXED_LANDSCAPE_MODE)
-        );
         setFlag(
                 FLAG_HOME_FIXED_LANDSCAPE_PREFS,
                 LauncherPrefs.get(mContext).get(FIXED_LANDSCAPE_MODE)
         );
+        updateHomeRotationSetting();
     }
 
     private void initFlags() {
@@ -340,13 +350,13 @@ public class RecentsOrientedState implements LauncherPrefChangeListener {
     }
 
     private void initMultipleOrientationListeners() {
-        LauncherPrefs.get(mContext).addListener(this, FIXED_LANDSCAPE_MODE);
+        LauncherPrefs.get(mContext).addListener(this, FIXED_LANDSCAPE_MODE, ALLOW_ROTATION);
         mRotationChangeSafeCloseable = mSettingsCache.getListenableRef(ROTATION_SETTING_URI)
                 .forEach(MAIN_EXECUTOR, (v) -> updateAutoRotateSetting());
     }
 
     private void destroyMultipleOrientationListeners() {
-        LauncherPrefs.get(mContext).removeListener(this, FIXED_LANDSCAPE_MODE);
+        LauncherPrefs.get(mContext).removeListener(this, FIXED_LANDSCAPE_MODE, ALLOW_ROTATION);
         if (mRotationChangeSafeCloseable != null) {
             mRotationChangeSafeCloseable.close();
             mRotationChangeSafeCloseable = null;
@@ -426,6 +436,7 @@ public class RecentsOrientedState implements LauncherPrefChangeListener {
         return ((mFlags & MASK_MULTIPLE_ORIENTATION_SUPPORTED_BY_DEVICE)
                 != MASK_MULTIPLE_ORIENTATION_SUPPORTED_BY_DEVICE)
                 || (mFlags & (FLAG_IGNORE_ALLOW_HOME_ROTATION_PREF
+                | FLAG_HOME_ROTATION_ALLOWED_IN_PREFS
                 | FLAG_HOME_ROTATION_FORCE_ENABLED_FOR_TESTING)) != 0;
     }
 

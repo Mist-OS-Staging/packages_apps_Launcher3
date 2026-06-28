@@ -2,4 +2,7 @@
 <resources>
     <bool name="config_enableBurnInProtection">true</bool>
     <integer name="config_burnInProtectionShiftInterval">60</integer>
+
+    <!-- Home screen rotation on phones -->
+    <bool name="config_allowRotation">false</bool>
 </resources>

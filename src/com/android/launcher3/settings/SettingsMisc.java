@@ -44,6 +44,7 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.settings.expressive.ExpressiveSettingsActivity;
 import com.android.launcher3.settings.expressive.SettingsCategory;
 import com.android.launcher3.display.LauncherDisplayInfo;
+import com.android.launcher3.states.RotationHelper;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.lineage.trust.TrustAppsActivity;
@@ -280,6 +281,20 @@ public class SettingsMisc extends ExpressiveSettingsActivity
                     WindowManager wm = getContext().getSystemService(WindowManager.class);
                     return wm != null && wm.isCrossWindowBlurEnabled();
                 }
+                case RotationHelper.ALLOW_ROTATION_PREFERENCE_KEY:
+                    if (info.isLargeScreen(info.realBounds)) {
+                        // Launcher supports rotation by default. No need to show this setting.
+                        return false;
+                    }
+                    if (!getContext().getResources().getBoolean(
+                            com.android.internal.R.bool.config_supportAutoRotation)) {
+                        // Not supported by the device, hide setting.
+                        return false;
+                    }
+                    // Initialize the UI once
+                    preference.setDefaultValue(
+                            RotationHelper.getAllowRotationDefaultValue(getContext(), info));
+                    return true;
                 case DEVELOPER_OPTIONS_KEY:
                     if (IS_STUDIO_BUILD) {
                         preference.setOrder(0);

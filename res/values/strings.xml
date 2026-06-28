@@ -399,6 +399,8 @@
     <string name="settings_folder_creation" translatable="false">Create Folder</string>
 
     <!-- Strings for settings -->
+    <!-- Text for the home screen rotation setting. [CHAR LIMIT=50] -->
+    <string name="allow_rotation_title">Allow home screen rotation</string>
     <!-- Text explaining when the home screen will get rotated. [CHAR LIMIT=100] -->
     <string name="allow_rotation_desc">When phone is rotated</string>
     <!-- Title for Compose settings  [CHAR LIMIT=50] -->
