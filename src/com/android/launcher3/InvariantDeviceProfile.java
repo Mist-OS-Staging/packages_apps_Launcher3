@@ -322,15 +322,18 @@ public class InvariantDeviceProfile {
                     ROW_HEIGHT.getSharedPrefKey().equals(key) ||
                     DOCK_SEARCH.getSharedPrefKey().equals(key) ||
                     HOTSEAT_QSB_HEIGHT.getSharedPrefKey().equals(key) ||
-                    SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key)) {
+                    SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key) ||
+                    LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key)) {
                 onConfigChanged();
             }
         };
         prefs.addListener(prefListener, FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE,
-                SHOW_HOTSEAT_QSB, DOCK_SEARCH, HOTSEAT_QSB_HEIGHT);
+                SHOW_HOTSEAT_QSB, DOCK_SEARCH, HOTSEAT_QSB_HEIGHT,
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT);
         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
                 FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE, SHOW_HOTSEAT_QSB,
-                DOCK_SEARCH, HOTSEAT_QSB_HEIGHT));
+                DOCK_SEARCH, HOTSEAT_QSB_HEIGHT,
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT));
 
         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
                 mMainExecutor, i -> onConfigChanged());
