@@ -175,4 +175,8 @@
 
     <string name="hotseat_bottom_space_default_title">Default hotseat spacing</string>
     <string name="hotseat_bottom_space_default_summary">Use the default bottom spacing for the hotseat. Disable for a reduced spacing.</string>
+    <string name="dock_search_widget_default">Default Google search bar</string>
+    <string name="dock_search_widget_picker_title">Select dock search widget</string>
+    <string name="dock_search_widget_title">Dock search widget</string>
+    <string name="dock_search_widget_summary">Replace the dock search bar with a compatible search widget</string>
 </resources>

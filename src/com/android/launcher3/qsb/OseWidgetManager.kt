@@ -16,6 +16,7 @@
 
 package com.android.launcher3.qsb
 
+import android.app.Activity.RESULT_OK
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
 import android.appwidget.AppWidgetProviderInfo
@@ -23,7 +24,9 @@ import android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX
 import android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL
 import android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Process.myUserHandle
 import android.util.Log
 import android.widget.Toast
@@ -31,6 +34,8 @@ import androidx.annotation.VisibleForTesting
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
+import com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_BIND_DOCK_SEARCH_WIDGET
+import com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_CONFIGURE_DOCK_SEARCH_WIDGET
 import com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET
 import com.android.launcher3.LauncherPrefChangeListener
 import com.android.launcher3.LauncherPrefs
@@ -41,6 +46,7 @@ import com.android.launcher3.graphics.theme.ThemePreference
 import com.android.launcher3.qsb.OSEManager.Companion.OSE_LOOPER
 import com.android.launcher3.qsb.OSEManager.OSEInfo
 import com.android.launcher3.util.DaggerSingletonTracker
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.PackageUserKey
 import com.android.launcher3.widget.WidgetManagerHelper
 import com.android.launcher3.widget.util.WidgetSizeHandler
@@ -73,6 +79,9 @@ constructor(
 
     private var lastOseInfo: OSEInfo? = null
 
+    @Volatile private var pendingConfigActivity = false
+    @Volatile private var pendingBindRequest = false
+
     init {
         tracker.addCloseable(widgetHost.addCallbacks(mutableState))
         tracker.addCloseable(oseManager.oseInfo.forEach(executor, this::handleOseInfoUpdate))
@@ -85,12 +94,25 @@ constructor(
         try {
             val prefs = LauncherPrefs.get(context)
             val listener = LauncherPrefChangeListener { key ->
-                if (key == LauncherPrefs.SHOW_HOTSEAT_QSB.sharedPrefKey) {
+                if (
+                    key == LauncherPrefs.SHOW_HOTSEAT_QSB.sharedPrefKey ||
+                        key == LauncherPrefs.DOCK_SEARCH_WIDGET.sharedPrefKey
+                ) {
                     executor.execute { handleQsbPreferenceChange() }
                 }
             }
-            prefs.addListener(listener, LauncherPrefs.SHOW_HOTSEAT_QSB)
-            tracker.addCloseable { prefs.removeListener(listener, LauncherPrefs.SHOW_HOTSEAT_QSB) }
+            prefs.addListener(
+                listener,
+                LauncherPrefs.SHOW_HOTSEAT_QSB,
+                LauncherPrefs.DOCK_SEARCH_WIDGET,
+            )
+            tracker.addCloseable {
+                prefs.removeListener(
+                    listener,
+                    LauncherPrefs.SHOW_HOTSEAT_QSB,
+                    LauncherPrefs.DOCK_SEARCH_WIDGET,
+                )
+            }
         } catch (e: IllegalStateException) {}
     }
 
@@ -102,17 +124,24 @@ constructor(
             return
         }
 
-        // If the package is null, leave it to the current value as the OSEManager
-        // may not have initialized yet
-        val providerPkg =
-            if (info.pkg != null) {
-                info.pkg
+        // A widget picked for the dock wins over the default search engine's.
+        val selectedProvider = DockSearchWidgetHelper.getSelectedProvider(context)
+        val searchWidget =
+            if (selectedProvider != null) {
+                findSelectedWidget(selectedProvider)
             } else {
-                // When defaultSearchPackage is disabled oseInfo pkg is null.
-                dispatchNullValues()
-                return
+                // If the package is null, leave it to the current value as the OSEManager
+                // may not have initialized yet
+                val providerPkg =
+                    if (info.pkg != null) {
+                        info.pkg
+                    } else {
+                        // When defaultSearchPackage is disabled oseInfo pkg is null.
+                        dispatchNullValues()
+                        return
+                    }
+                findSearchWidgetForPackage(context, providerPkg)
             }
-        val searchWidget = findSearchWidgetForPackage(context, providerPkg)
 
         val currentWidgetId = widgetHost.getBoundWidgetId()
         val currentInfo =
@@ -124,6 +153,7 @@ constructor(
         if (currentInfo?.provider == searchWidget?.provider) {
             widgetHost.setActiveWidget(currentWidgetId, currentInfo)
             updateWidgetSizeAsync()
+            consumePendingConfiguration()
             return
         }
 
@@ -143,11 +173,72 @@ constructor(
         if (bindSuccess) {
             widgetHost.setActiveWidget(widgetId, searchWidget)
             updateWidgetSizeAsync()
+            consumePendingConfiguration()
         } else {
             widgetHost.deleteAppWidgetId(widgetId)
             widgetHost.setActiveWidget(INVALID_APPWIDGET_ID, null)
             dispatchNullValues()
+            // Ask the user to allow the widget the next time the launcher is in front.
+            if (selectedProvider != null) pendingBindRequest = true
         }
+    }
+
+    private fun findSelectedWidget(provider: ComponentName): AppWidgetProviderInfo? =
+        DockSearchWidgetHelper.getProviderInfo(context, provider)
+            ?: findSearchWidgetForPackage(context, provider.packageName)
+
+    private fun consumePendingConfiguration() {
+        if (DockSearchWidgetHelper.consumePendingConfiguration(context)) {
+            pendingConfigActivity = true
+        }
+    }
+
+    /** Launches the system bind permission flow when silent bind was denied. */
+    fun tryStartPendingBindActivity(activity: BaseActivity): Boolean {
+        if (!pendingBindRequest) return false
+        val provider = DockSearchWidgetHelper.getSelectedProvider(context) ?: return false
+        pendingBindRequest = false
+        val widgetId = widgetHost.allocateAppWidgetId()
+        return try {
+            activity.startActivityForResult(
+                Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider),
+                REQUEST_BIND_DOCK_SEARCH_WIDGET,
+            )
+            true
+        } catch (e: ActivityNotFoundException) {
+            widgetHost.deleteAppWidgetId(widgetId)
+            Toast.makeText(activity, R.string.activity_not_found, Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
+    fun handleBindActivityResult(resultCode: Int, data: Intent?, activity: BaseActivity? = null) {
+        val widgetId =
+            data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, INVALID_APPWIDGET_ID)
+                ?: INVALID_APPWIDGET_ID
+        if (resultCode != RESULT_OK || widgetId == INVALID_APPWIDGET_ID) {
+            if (widgetId != INVALID_APPWIDGET_ID) widgetHost.deleteAppWidgetId(widgetId)
+            pendingBindRequest = true
+            return
+        }
+        executor.execute {
+            val provider = DockSearchWidgetHelper.getSelectedProvider(context) ?: return@execute
+            val searchWidget = findSelectedWidget(provider) ?: return@execute
+            widgetHost.setActiveWidget(widgetId, searchWidget)
+            updateWidgetSizeAsync()
+            consumePendingConfiguration()
+            if (activity != null) {
+                MAIN_EXECUTOR.execute { tryStartPendingConfigActivity(activity) }
+            }
+        }
+    }
+
+    fun tryStartPendingConfigActivity(activity: BaseActivity): Boolean {
+        if (!pendingConfigActivity) return false
+        pendingConfigActivity = false
+        return startConfigActivity(activity, REQUEST_CONFIGURE_DOCK_SEARCH_WIDGET)
     }
 
     private fun handleQsbPreferenceChange() {
@@ -175,7 +266,11 @@ constructor(
         if (mutableState.views.value != null) mutableState.views.dispatchValue(null)
     }
 
-    fun startConfigActivity(activity: BaseActivity): Boolean {
+    @JvmOverloads
+    fun startConfigActivity(
+        activity: BaseActivity,
+        requestCode: Int = REQUEST_RECONFIGURE_APPWIDGET,
+    ): Boolean {
         val widgetId = widgetHost.getActiveWidgetId()
         if (widgetId == 0) {
             Log.e(TAG, "Couldn't find a valid widgetId")
@@ -186,7 +281,7 @@ constructor(
                 activity,
                 widgetId,
                 0,
-                REQUEST_RECONFIGURE_APPWIDGET,
+                requestCode,
                 activity
                     .makeDefaultActivityOptions(-1 /* SPLASH_SCREEN_STYLE_UNDEFINED */)
                     .toBundle(),

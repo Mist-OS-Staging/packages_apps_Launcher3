@@ -44,6 +44,8 @@ public class LauncherConstants {
         public static final int REQUEST_RECONFIGURE_APPWIDGET = 13;
         public static final int REQUEST_HOME_ROLE = 14;
         static final int REQUEST_PICK_STACK_WIDGET = 15;
+        public static final int REQUEST_BIND_DOCK_SEARCH_WIDGET = 16;
+        public static final int REQUEST_CONFIGURE_DOCK_SEARCH_WIDGET = 17;
         static final int REQUEST_CREATE_SHORTCUT = 1;
         static final int REQUEST_CREATE_APPWIDGET = 5;
         static final int REQUEST_PICK_APPWIDGET = 9;

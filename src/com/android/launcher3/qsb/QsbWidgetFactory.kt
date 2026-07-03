@@ -29,6 +29,10 @@ open class QsbWidgetFactory @Inject constructor() {
 
     open fun createView(container: ViewGroup): View {
         val context = container.context
+        if (DockSearchWidgetHelper.isCustomWidgetEnabled(context)) {
+            return LayoutInflater.from(context)
+                .inflate(R.layout.search_container_hotseat_widget, container, false)
+        }
         val useGoogleStyle =
             LauncherPrefs.get(context).get(LauncherPrefs.QSB_STYLE_GOOGLE) &&
                 Utilities.isGSAEnabled(context)
