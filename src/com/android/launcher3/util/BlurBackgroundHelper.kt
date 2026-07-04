@@ -45,4 +45,10 @@ constructor() {
     open fun popupCloseComplete() {}
 
     open fun isBlurEnabled() = false
+
+    open fun isPopupBlurEnabled() = isBlurEnabled()
+
+    open fun applyPopupBlurBackground(view: View) {}
+
+    open fun getPopupBlurSurfaceColor(fallbackColor: Int) = fallbackColor
 }
