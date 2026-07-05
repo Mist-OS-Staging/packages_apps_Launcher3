@@ -434,7 +434,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             setQsbPrefEnabled(LauncherPrefs.COMPACT_SEARCH_BAR_ACTION.getSharedPrefKey(),
                     hasGoogleApp && isDockSearch && isCompact);
             setQsbPrefEnabled(LauncherPrefs.DOCK_SEARCH_WIDGET.getSharedPrefKey(),
-                    isDockSearch && !isCompact);
+                    !isCompact);
 
             // Standard QSB controls — enabled when Google style is unavailable or disabled.
             setQsbPrefEnabled(LauncherPrefs.HOTSEAT_QSB_OPACITY.getSharedPrefKey(),
