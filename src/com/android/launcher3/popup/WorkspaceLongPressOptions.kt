@@ -16,6 +16,7 @@
 
 package com.android.launcher3.popup
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -73,6 +74,18 @@ object WorkspaceLongPressOptions {
                     )
             }
         )
+        if (atmosphereIntent().resolveActivity(ctx.packageManager) != null) {
+            add(
+                PopupData(
+                    R.drawable.ic_atmosphere,
+                    R.string.atmosphere_effects_title,
+                    SYSTEM_SHORTCUT,
+                    IGNORE,
+                ) { ac, _, v ->
+                    startAtmosphereEffects(ac, v)
+                }
+            )
+        }
         if (BuildConfig.WIDGETS_ENABLED && Utilities.isWorkspaceEditAllowed(ctx)) {
             add(
                 PopupData(
@@ -179,6 +192,29 @@ object WorkspaceLongPressOptions {
                 true
             }
         }
+
+    private fun atmosphereIntent() =
+        Intent(Intent.ACTION_MAIN)
+            .setComponent(
+                ComponentName(
+                    "com.app.nosatmosphereeffect",
+                    "com.app.nosatmosphereeffect.MainActivity",
+                )
+            )
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    private fun startAtmosphereEffects(ac: ActivityContext, v: View) {
+        val launcher = ac as? Launcher ?: return
+        val intent = atmosphereIntent()
+        launcher.startActivitySafely(
+            v,
+            intent,
+            WorkspaceItemInfo().also {
+                it.intent = intent
+                it.container = Favorites.CONTAINER_SETTINGS
+            },
+        )
+    }
 
     /**
      * Event handler for the wallpaper picker button that appears after a long press on the home
