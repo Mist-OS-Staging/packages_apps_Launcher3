@@ -197,7 +197,7 @@ object WorkspaceLongPressOptions {
         Intent(Intent.ACTION_MAIN)
             .setComponent(
                 ComponentName(
-                    "com.app.nosatmosphereeffect",
+                    "com.saad_khan_rind.atmosphere_effect",
                     "com.app.nosatmosphereeffect.MainActivity",
                 )
             )
