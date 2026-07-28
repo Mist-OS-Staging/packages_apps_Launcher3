@@ -58,6 +58,16 @@ object WorkspaceLongPressOptions {
     fun getAll(ctx: Context): List<PopupData> = buildList {
         add(
             PopupData(
+                R.drawable.ic_palette,
+                R.string.styles_wallpaper_button_text,
+                SYSTEM_SHORTCUT,
+                IGNORE,
+            ) { ac, _, v ->
+                startWallpaperPicker(ac, v)
+            }
+        )
+        add(
+            PopupData(
                 R.drawable.ic_setting,
                 R.string.settings_title,
                 SYSTEM_SHORTCUT,
@@ -127,16 +137,6 @@ object WorkspaceLongPressOptions {
                 }
             )
         }
-        add(
-            PopupData(
-                R.drawable.ic_palette,
-                R.string.styles_wallpaper_button_text,
-                SYSTEM_SHORTCUT,
-                IGNORE,
-            ) { ac, _, v ->
-                startWallpaperPicker(ac, v)
-            }
-        )
 
         if (Flags.condoPlanner()) {
             add(
