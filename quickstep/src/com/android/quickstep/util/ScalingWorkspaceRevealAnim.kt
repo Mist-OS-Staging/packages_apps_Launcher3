@@ -209,7 +209,7 @@ class ScalingWorkspaceRevealAnim(
             blurAnimator.addUpdateListener {
                 val blurRadius = (maxBlurRadius * blurAnimator.animatedValue as Float).toInt()
                 if (blurRadius == 0 || Math.abs(lastBlurRadius - blurRadius) >= 4) {
-                    applyBlur(blurRadius.toFloat())
+                    applyBlur(blurRadius.toFloat(), blurAnimator.animatedValue as Float)
                     lastBlurRadius = blurRadius
                 }
             }
@@ -277,7 +277,7 @@ class ScalingWorkspaceRevealAnim(
                 override fun onAnimationCancel(animation: Animator) {
                     super.onAnimationCancel(animation)
                     Log.d(TAG, "onAnimationCancel")
-                    applyBlur(0f)
+                    applyBlur(0f, 0f)
                     // Home was interrupted (e.g. by another launch), the window spring would
                     // keep chasing a target that no longer moves.
                     nothingSibling?.cancel()
@@ -387,12 +387,14 @@ class ScalingWorkspaceRevealAnim(
         blurLayer = null
     }
 
-    private fun applyBlur(blurRadius: Float) {
+    private fun applyBlur(blurRadius: Float, alpha: Float) {
         blurLayer?.let {
             if (it.isValid) {
                 // Schedule the blur update.
                 val blurUpdateTransaction = SurfaceTransaction()
-                blurUpdateTransaction.forSurface(it).setBackgroundBlurRadius(blurRadius.toInt())
+                blurUpdateTransaction.forSurface(it)
+                    .setBackgroundBlurRadius(blurRadius.toInt())
+                    .setAlpha(alpha)
                 surfaceTransactionApplier.scheduleApply(blurUpdateTransaction)
             }
         }
