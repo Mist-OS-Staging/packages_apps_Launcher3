@@ -69,6 +69,6 @@
     <string name="atmosphere_effects_title">Atmosphere Effects</string>
 
     <!-- App launch blur -->
-    <string name="pref_app_launch_blur_title">App launch blur</string>
-    <string name="pref_app_launch_blur_summary">Show blur effect when launching apps</string>
+    <string name="pref_app_launch_blur_title">App launch/close blur</string>
+    <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
 </resources>
