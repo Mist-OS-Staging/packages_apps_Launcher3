@@ -22,10 +22,16 @@ import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Trace
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -44,10 +50,12 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.dragndrop.DragController
 import com.android.launcher3.dragndrop.DragLayer
 import com.android.launcher3.dragndrop.DragOptions
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.keyboard.ViewGroupFocusHelper
 import com.android.launcher3.logging.InstanceId
 import com.android.launcher3.logging.InstanceIdSequence
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WidgetStackInfo
@@ -116,6 +124,21 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var stackView: WidgetStackView? = null
     private lateinit var cellLayout: CellLayout
     private lateinit var dragLayer: DragLayer
+
+    /** Set while the frame is around a workspace folder, which [widgetView] then points to. */
+    private var folderIcon: FolderIcon? = null
+    private var folderSizes: List<Point> = emptyList()
+    private var ignoreCurrentTouchSequence = false
+
+    private val folderResizeOutlinePath = Path()
+    private val folderResizeOutlineBounds = RectF()
+    private val folderResizeOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val folderResizeHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val folderResizeHandleTouchRect = Rect()
+    private val folderResizeHandleTouchRadius: Float
+    private val folderResizeHandlePath = Path()
+    private val folderResizeHandleLength: Float
 
     @Deprecated("Replaced with an option in popup when homeScreenEditImprovements flag is on")
     private var reconfigureButton: ImageButton? = null
@@ -187,6 +210,31 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         backgroundPadding = resources.getDimensionPixelSize(R.dimen.resize_frame_background_padding)
         touchTargetWidth = 2 * backgroundPadding
+        folderResizeHandleTouchRadius =
+            resources.getDimension(R.dimen.folder_resize_handle_touch_size) / 2f
+
+        folderResizeHandleLength =
+            resources.getDimension(R.dimen.folder_resize_handle_length)
+
+        folderResizeOutlinePaint.apply {
+            style = Paint.Style.STROKE
+            strokeWidth =
+                resources.getDimension(R.dimen.folder_resize_outline_stroke_width)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = context.getColor(R.color.materialColorPrimary)
+        }
+
+        folderResizeHandlePaint.apply {
+            style = Paint.Style.STROKE
+            strokeWidth =
+                resources.getDimension(
+                    R.dimen.folder_resize_handle_stroke_width)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = context.getColor(R.color.materialColorPrimary)
+        }
+
         firstFrameAnimatorHelper = FirstFrameAnimatorHelper(this)
         systemGestureExclusionRectsHolder = List(HANDLE_COUNT) { Rect() }
 
@@ -223,6 +271,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        val folder = folderIcon
+        if (folder != null) {
+            updateFolderResizeGeometry(folder)
+            systemGestureExclusionRectsHolder.forEach { it.setEmpty() }
+            systemGestureExclusionRectsHolder[0].set(folderResizeHandleTouchRect)
+            systemGestureExclusionRects = systemGestureExclusionRectsHolder
+            return
+        }
         val padding = touchTargetWidth / 4
         dragHandles.all.forEachIndexed { index, view ->
             systemGestureExclusionRectsHolder[index].set(
@@ -308,8 +364,168 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         stack.addOnLayoutChangeListener(widgetViewLayoutListener)
     }
 
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+
+        val folder = folderIcon ?: return
+        updateFolderResizeGeometry(folder)
+        val offset = backgroundPadding.toFloat()
+
+        canvas.save()
+        canvas.translate(offset, offset)
+        canvas.drawPath(folderResizeOutlinePath, folderResizeOutlinePaint)
+        canvas.drawPath(folderResizeHandlePath, folderResizeHandlePaint)
+        canvas.restore()
+
+        if (folder.isPreviewBackgroundAnimating) {
+            postInvalidateOnAnimation()
+        }
+    }
+
+    private fun updateFolderResizeGeometry(folderIcon: FolderIcon) {
+        folderIcon.getPreviewBackgroundPath(folderResizeOutlinePath)
+        folderResizeOutlinePath.computeBounds(
+            folderResizeOutlineBounds,
+            true,
+        )
+
+        val cornerRadius =
+            folderIcon.previewBackgroundCornerRadius
+
+        updateFolderResizeHandlePath(cornerRadius)
+    }
+
+    private fun updateFolderResizeHandlePath(cornerRadius: Float) {
+        val right = folderResizeOutlineBounds.right
+        val bottom = folderResizeOutlineBounds.bottom
+        val halfLength = folderResizeHandleLength / 2f
+
+        folderResizeHandlePath.reset()
+
+        val centerInset =
+            cornerRadius * CORNER_MIDPOINT_INSET_FACTOR
+        val centerX =
+            backgroundPadding + right - centerInset
+        val centerY =
+            backgroundPadding + bottom - centerInset
+
+        folderResizeHandleTouchRect.set(
+            Math.round(centerX - folderResizeHandleTouchRadius),
+            Math.round(centerY - folderResizeHandleTouchRadius),
+            Math.round(centerX + folderResizeHandleTouchRadius),
+            Math.round(centerY + folderResizeHandleTouchRadius),
+        )
+
+        if (cornerRadius == 0f) {
+            folderResizeHandlePath.moveTo(right, bottom - halfLength)
+            folderResizeHandlePath.lineTo(right, bottom)
+            folderResizeHandlePath.lineTo(right - halfLength, bottom)
+            return
+        }
+
+        val quarterArcLength =
+            Math.PI.toFloat() * cornerRadius / 2f
+        val cornerBounds =
+            RectF(
+                right - 2f * cornerRadius,
+                bottom - 2f * cornerRadius,
+                right,
+                bottom,
+            )
+
+        if (folderResizeHandleLength <= quarterArcLength) {
+            val halfSweep =
+                Math.toDegrees(
+                    (halfLength / cornerRadius).toDouble()
+                ).toFloat()
+
+            folderResizeHandlePath.arcTo(
+                cornerBounds,
+                45f - halfSweep,
+                2f * halfSweep,
+            )
+        } else {
+            val straightLength =
+                (folderResizeHandleLength - quarterArcLength) / 2f
+
+            folderResizeHandlePath.moveTo(
+                right,
+                bottom - cornerRadius - straightLength,
+            )
+            folderResizeHandlePath.lineTo(
+                right,
+                bottom - cornerRadius,
+            )
+            folderResizeHandlePath.arcTo(
+                cornerBounds,
+                0f,
+                90f,
+            )
+            folderResizeHandlePath.lineTo(
+                right - cornerRadius - straightLength,
+                bottom,
+            )
+        }
+    }
+
     /** Retrieves the view where accessibility actions happen. */
     override fun getViewForAccessibility(): View = widgetView
+
+    private fun setupForFolder(folder: FolderIcon, cellLayout: CellLayout, dragLayer: DragLayer) {
+        this.cellLayout = cellLayout
+        this.widgetView = folder
+        this.stackView = null
+        this.folderIcon = folder
+        this.dragLayer = dragLayer
+
+        val folderInfo = folder.tag as FolderInfo
+        val presenterPos = launcher.cellPosMapper.mapModelToPresenter(folderInfo)
+        rememberInitialBounds(presenterPos.cellX, presenterPos.cellY, folderInfo)
+        (folder.layoutParams as CellLayoutLayoutParams).apply {
+            cellX = presenterPos.cellX
+            tmpCellX = presenterPos.cellX
+            cellY = presenterPos.cellY
+            tmpCellY = presenterPos.cellY
+            cellHSpan = folderInfo.spanX
+            cellVSpan = folderInfo.spanY
+            isLockedToGrid = true
+        }
+
+        folderSizes =
+            (launcher.workspace.getAllowedFolderSizes(folder) +
+                    Point(initialSpanX, initialSpanY))
+                .distinct()
+        minHSpan = folderSizes.minOf { it.x }
+        minVSpan = folderSizes.minOf { it.y }
+        maxHSpan = folderSizes.maxOf { it.x }
+        maxVSpan = folderSizes.maxOf { it.y }
+
+        this.cellLayout.markCellsAsUnoccupiedForView(folder)
+        setOnKeyListener(this)
+
+        findViewById<View>(R.id.widget_resize_frame).visibility = View.INVISIBLE
+        dragHandles.all.forEach { it.visibility = View.INVISIBLE }
+        alpha = if (ignoreCurrentTouchSequence) DIMMED_ALPHA else VISIBLE_ALPHA
+    }
+
+    /** Folders stay pinned at their top-left cell and only take sizes that wrap the preview. */
+    private fun canResizeTargetTo(cellX: Int, cellY: Int, spanX: Int, spanY: Int): Boolean {
+        val folder = folderIcon ?: return widgetView !is PendingAppWidgetHostView
+        if (cellX != initialCellX || cellY != initialCellY) return false
+        if (spanX == initialSpanX && spanY == initialSpanY) return true
+        val lp = folder.layoutParams as CellLayoutLayoutParams
+        if (spanX == lp.cellHSpan && spanY == lp.cellVSpan) return true
+        return launcher.workspace.canResizeFolderTo(folder, cellX, cellY, spanX, spanY)
+    }
+
+    private fun saveFolderSpan(folder: FolderIcon, spanX: Int, spanY: Int) {
+        val folderInfo = folder.tag as FolderInfo
+        folderInfo.spanX = spanX
+        folderInfo.spanY = spanY
+        folderInfo.minSpanX = spanX
+        folderInfo.minSpanY = spanY
+        launcher.modelWriter.updateItemInDatabase(folderInfo)
+    }
 
     /** Initializes a resize frame that can be shown around the provided [widgetView]. */
     private fun setupForWidget(
@@ -402,6 +618,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
      * Additionally, evaluates & saves the resize bounds / ranges necessary for the active resize.
      */
     private fun beginResizeIfPointInRegion(x: Int, y: Int): Boolean {
+        val folder = folderIcon
         // A stack may only be resizable along one axis.
         val canResizeX = stackView == null || maxHSpan > minHSpan
         val canResizeY = stackView == null || maxVSpan > minVSpan
@@ -411,6 +628,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             canResizeY && (y < touchTargetWidth + topTouchRegionAdjustment)
         isBottomBorderActive =
             canResizeY && (y > height - touchTargetWidth + bottomTouchRegionAdjustment)
+
+        // A folder has a single handle on its bottom-right corner.
+        if (folder != null) {
+            updateFolderResizeGeometry(folder)
+            val handleActive = folderResizeHandleTouchRect.contains(x, y)
+            isLeftBorderActive = false
+            isTopBorderActive = false
+            isRightBorderActive = handleActive
+            isBottomBorderActive = handleActive
+        }
 
         val anyBordersActive =
             isLeftBorderActive || isRightBorderActive || isTopBorderActive || isBottomBorderActive
@@ -632,7 +859,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
 
         if (
-            widgetView !is PendingAppWidgetHostView &&
+            canResizeTargetTo(cellX, cellY, spanX, spanY) &&
                 cellLayout.createAreaForResize(
                     cellX,
                     cellY,
@@ -644,7 +871,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 )
         ) {
             if (wlp.cellHSpan != spanX || wlp.cellVSpan != spanY) {
-                stateAnnouncer?.announce(launcher.getString(R.string.widget_resized, spanX, spanY))
+                stateAnnouncer?.announce(
+                    launcher.getString(
+                        if (folderIcon != null) R.string.folder_resized
+                        else R.string.widget_resized,
+                        spanX,
+                        spanY,
+                    )
+                )
+                performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             }
 
             wlp.tmpCellX = cellX
@@ -663,7 +898,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             runningHInc += hSpanDelta
 
             val stack = stackView
-            if (stack != null) {
+            val folder = folderIcon
+            if (folder != null) {
+                if (onDismiss) saveFolderSpan(folder, spanX, spanY)
+            } else if (stack != null) {
                 stack.onStackResized(spanX, spanY, onDismiss)
             } else if (!onDismiss) {
                 (widgetView as LauncherAppWidgetHostView).updateSizeRanges(spanX, spanY)
@@ -684,7 +922,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             val stack = stackView
             if (stack != null) {
                 stack.onStackResized(initialSpanX, initialSpanY, false)
-            } else {
+            } else if (folderIcon == null) {
                 (widgetView as LauncherAppWidgetHostView)
                     .updateSizeRanges(initialSpanX, initialSpanY)
             }
@@ -922,6 +1160,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
+        // The long press that opened a folder frame is still down: leave it alone until it ends.
+        if (ignoreCurrentTouchSequence) {
+            if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
+                animate().alpha(VISIBLE_ALPHA).setDuration(SNAP_DURATION_MS.toLong()).start()
+                ignoreCurrentTouchSequence = false
+            }
+            if (ev.action != MotionEvent.ACTION_DOWN) return false
+            ignoreCurrentTouchSequence = false
+        }
+
         if (ev.action == MotionEvent.ACTION_DOWN && handleTouchDown(ev)) {
             return true
         }
@@ -931,7 +1179,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             return false
         }
 
-        if (Flags.homeScreenEditImprovements()) {
+        if (Flags.homeScreenEditImprovements() || folderIcon != null) {
             if (shouldIgnoreTouch()) {
                 return false
             }
@@ -979,14 +1227,31 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 )
             }
 
-            launcher.statsLogManager
-                .logger()
-                .withInstanceId(logInstanceId)
-                .withItemInfo(widgetView.tag as ItemInfo)
-                .log(LauncherEvent.LAUNCHER_WIDGET_RESIZE_COMPLETED)
+            if (folderIcon == null) {
+                launcher.statsLogManager
+                    .logger()
+                    .withInstanceId(logInstanceId)
+                    .withItemInfo(widgetView.tag as ItemInfo)
+                    .log(LauncherEvent.LAUNCHER_WIDGET_RESIZE_COMPLETED)
+            }
         } finally {
             Trace.endSection()
         }
+    }
+
+    private fun revealFolderResizeFrameWhenTouchEnds() {
+        if (!ignoreCurrentTouchSequence) return
+
+        if (launcher.isTouchInProgress) {
+            postOnAnimation(::revealFolderResizeFrameWhenTouchEnds)
+            return
+        }
+
+        ignoreCurrentTouchSequence = false
+        animate()
+            .alpha(VISIBLE_ALPHA)
+            .setDuration(SNAP_DURATION_MS.toLong())
+            .start()
     }
 
     private fun updateInvalidResizeEffect(
@@ -1174,6 +1439,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         private const val SPRING_LOADED_PROGRESS_MAX = 1f
 
         private const val RESIZE_THRESHOLD = 0.66f
+        private const val CORNER_MIDPOINT_INSET_FACTOR = 0.29289323f
 
         // Reusable static objects pre-initialized for temporary usage.
         private val TempRect = Rect()
@@ -1278,6 +1544,43 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             dragLayer.addView(frame)
             frame.mIsOpen = true
             frame.post { frame.snapToWidget(false) }
+        }
+
+        @JvmStatic
+        fun showForFolder(folderIcon: FolderIcon?, cellLayout: CellLayout) {
+            if (folderIcon == null || folderIcon.parent == null) return
+            val folderInfo = folderIcon.tag as? FolderInfo ?: return
+            if (folderInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP) return
+
+            val activityContext = cellLayout.mActivity
+            val dragLayer = activityContext.dragLayer as DragLayer
+
+            closeAllOpenViewsExcept(activityContext, TYPE_ACTION_POPUP)
+
+            val frame =
+                activityContext.layoutInflater.inflate(
+                    R.layout.app_widget_resize_frame,
+                    dragLayer,
+                    false,
+                ) as AppWidgetResizeFrame
+
+            frame.apply {
+                ignoreCurrentTouchSequence = launcher.isTouchInProgress
+                setupForFolder(folderIcon, cellLayout, dragLayer)
+                tag = folderIcon.tag
+                accessibilityDelegate = activityContext.accessibilityDelegate
+                contentDescription = activityContext.asContext().getString(
+                    R.string.folder_frame_name, folderInfo.title)
+                (layoutParams as BaseDragLayer.LayoutParams).customPosition = true
+            }
+
+            dragLayer.addView(frame)
+            frame.mIsOpen = true
+
+            frame.post {
+                frame.snapToWidget(false)
+                frame.revealFolderResizeFrameWhenTouchEnds()
+            }
         }
 
         private fun getSpanIncrement(deltaFrac: Float): Int {
