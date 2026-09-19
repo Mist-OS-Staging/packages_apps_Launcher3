@@ -25,6 +25,7 @@ import com.android.launcher3.LauncherSettings.Favorites.CELLX
 import com.android.launcher3.LauncherSettings.Favorites.CELLY
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER
 import com.android.launcher3.LauncherSettings.Favorites.ICON
+import com.android.launcher3.LauncherSettings.Favorites.ICON_SIZE_DP
 import com.android.launcher3.LauncherSettings.Favorites.INTENT
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE
 import com.android.launcher3.LauncherSettings.Favorites.OPTIONS
@@ -67,6 +68,13 @@ open class ModelCursorWrapper(cursor: Cursor, private val queriedColumns: Array<
 
     val intentString: String? by INTENT.delegateString()
     val serialNumber: Long by PROFILE_ID.delegate { getLong(it) }
+
+    // Legacy schemas are also read while upgrading the database, so the column may be missing.
+    private val iconSizeDpIndex = getColumnIndex(ICON_SIZE_DP)
+
+    /** Per-icon size override in dp, or zero to follow the global icon size. */
+    val iconSizeDp: Int
+        get() = if (iconSizeDpIndex < 0) 0 else maxOf(0, getInt(iconSizeDpIndex))
 
     /** Returns the icon data for at the current position */
     val iconBlob: ByteArray? by ICON.delegate { getBlob(it) }
