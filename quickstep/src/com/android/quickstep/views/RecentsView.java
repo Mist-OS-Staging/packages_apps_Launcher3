@@ -5097,10 +5097,27 @@ public abstract class RecentsView<
         return mEnableDrawingLiveTile;
     }
 
+    /** Keeps a live window on top of its card while a custom recents style moves the card. */
+    public void updateRecentsStyle(RemoteTargetHandle remoteTargetHandle) {
+        TaskViewSimulator simulator = remoteTargetHandle.getTaskViewSimulator();
+        TaskView runningTaskView = getRunningTaskView();
+        if (runningTaskView == null || mRecentStyleController == null
+                || !mRecentStyleController.isCustomStyleActive()) {
+            simulator.setRecentsStyleTransform(1f, 0f, 0f);
+            return;
+        }
+        float x = runningTaskView.getCustomStyleTranslationX();
+        float y = runningTaskView.getCustomStyleTranslationY();
+        simulator.setRecentsStyleTransform(runningTaskView.getCustomStyleScale(),
+                getPagedOrientationHandler().getPrimaryValue(x, y),
+                getPagedOrientationHandler().getSecondaryValue(x, y));
+    }
+
     public void redrawLiveTile() {
         runActionOnRemoteHandles(remoteTargetHandle -> {
             TransformParams params = remoteTargetHandle.getTransformParams();
             if (params.getTargetSet() != null) {
+                updateRecentsStyle(remoteTargetHandle);
                 remoteTargetHandle.getTaskViewSimulator().apply(params);
             }
         });

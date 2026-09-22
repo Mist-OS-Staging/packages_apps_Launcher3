@@ -41,8 +41,10 @@ public final class OxygenRecentLayout extends OverlapRecentLayout {
             return;
         }
 
-        float squish = (float) (Math.sqrt(excess) * 7.5f);
-        outTransform.translationX = Math.max(0f, excess - squish);
+        // Cards bend into the stack gradually instead of snapping to it.
+        float bend = cardWidth * 0.02f;
+        float visualDistance = 2f * excess / ((float) Math.sqrt(1f + excess / bend) + 1f);
+        outTransform.translationX = excess - visualDistance;
         outTransform.scale *= Math.max(0.85f, 1f - (excess / (cardWidth * 3f)) * 0.1f);
     }
 }

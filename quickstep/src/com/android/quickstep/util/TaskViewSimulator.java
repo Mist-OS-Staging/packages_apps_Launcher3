@@ -103,6 +103,18 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
     public final AnimatedFloat taskGridTranslationX = new AnimatedFloat();
     public final AnimatedFloat taskGridTranslationY = new AnimatedFloat();
 
+    private float mRecentsStyleScale = 1f;
+    private float mRecentsStylePrimaryTranslation;
+    private float mRecentsStyleSecondaryTranslation;
+
+    /** The transform a custom recents style gives the card the live window belongs to. */
+    public void setRecentsStyleTransform(
+            float scale, float primaryTranslation, float secondaryTranslation) {
+        mRecentsStyleScale = scale;
+        mRecentsStylePrimaryTranslation = primaryTranslation;
+        mRecentsStyleSecondaryTranslation = secondaryTranslation;
+    }
+
     // Carousel properties
     public final AnimatedFloat carouselScale = new AnimatedFloat();
 
@@ -466,7 +478,7 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
 
         float fullScreenProgress = Utilities.boundToRange(this.fullScreenProgress.value, 0, 1);
         mCurrentFullscreenParams.setProgress(fullScreenProgress, recentsViewScale.value,
-                carouselScale.value);
+                carouselScale.value * mRecentsStyleScale);
 
         // Apply thumbnail matrix
         float taskWidth = mTaskRect.width();
@@ -488,10 +500,12 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
             }
         }
 
+        mMatrix.postScale(mRecentsStyleScale, mRecentsStyleScale,
+                mFullTaskSize.exactCenterX(), mFullTaskSize.exactCenterY());
         mOrientationState.getOrientationHandler().setPrimary(mMatrix, MATRIX_POST_TRANSLATE,
-                taskPrimaryTranslation.value);
+                taskPrimaryTranslation.value + mRecentsStylePrimaryTranslation);
         mOrientationState.getOrientationHandler().setSecondary(mMatrix, MATRIX_POST_TRANSLATE,
-                taskSecondaryTranslation.value);
+                taskSecondaryTranslation.value + mRecentsStyleSecondaryTranslation);
         mMatrix.postTranslate(taskGridTranslationX.value, taskGridTranslationY.value);
 
         mMatrix.postScale(carouselScale.value, carouselScale.value,
