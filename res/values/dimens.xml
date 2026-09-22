@@ -628,4 +628,5 @@
     <!-- Custom icon picker -->
     <dimen name="icon_picker_cell_size">56dp</dimen>
     <dimen name="icon_picker_cell_padding">8dp</dimen>
+    <dimen name="search_thumbnail_radius">8dp</dimen>
 </resources>

@@ -545,6 +545,15 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val APP_DRAWER_STYLE = backedUpItem("pref_app_drawer_style", "normal")
         @JvmField val APP_DRAWER_STYLE_IOS_MIGRATED = nonRestorableItem("pref_app_drawer_style_ios_migrated", false)
         @JvmField val ALTERNATIVE_WALLPAPER_ZOOMING = backedUpItem("pref_alternative_wallpaper_zooming", true)
+        @JvmField val SEARCH_SHORTCUTS = backedUpItem("pref_search_shortcuts", true)
+        @JvmField val SEARCH_CONVERSATIONS = backedUpItem("pref_search_conversations", true)
+        @JvmField val SEARCH_CONTACTS = backedUpItem("pref_search_contacts", false)
+        @JvmField val SEARCH_SETTINGS = backedUpItem("pref_search_settings", true)
+        @JvmField val SEARCH_QS_TILES = backedUpItem("pref_search_qs_tiles", true)
+        @JvmField val SEARCH_CALCULATOR = backedUpItem("pref_search_calculator", true)
+        @JvmField val SEARCH_FILES = backedUpItem("pref_search_files", true)
+        @JvmField val SEARCH_EVENTS = backedUpItem("pref_search_events", false)
+        @JvmField val SEARCH_ACTIONS = backedUpItem("pref_search_actions", true)
     }
 }
 
