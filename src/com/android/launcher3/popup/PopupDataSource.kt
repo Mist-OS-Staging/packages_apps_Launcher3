@@ -46,6 +46,8 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogFactory
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils
 import com.android.launcher3.homescreenfiles.homeScreenFile
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
+import com.android.launcher3.folder.FolderThumbnailManager
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WidgetStackInfo
@@ -78,12 +80,55 @@ object PopupDataSource {
             dropTargetHandler.prepareToUndoDelete(itemInfo)
             dropTargetHandler.onDeleteComplete(itemInfo, view)
         }
+
+    private val handleSetFolderThumbnail =
+        { activityContext: ActivityContext, itemInfo: ItemInfo, _: View ->
+            if (itemInfo is FolderInfo && activityContext is Launcher) {
+                AbstractFloatingView.closeAllOpenViews(activityContext)
+                FolderThumbnailManager.startPicker(activityContext, itemInfo)
+            }
+        }
+
+    val setFolderThumbnailPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_folder_thumbnail,
+            labelResId = R.string.folder_thumbnail_set,
+            popupAction = handleSetFolderThumbnail,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        )
+
+    private val handleResetFolderThumbnail =
+        { activityContext: ActivityContext, itemInfo: ItemInfo, _: View ->
+            if (itemInfo is FolderInfo && activityContext is Launcher) {
+                AbstractFloatingView.closeAllOpenViews(activityContext)
+                FolderThumbnailManager.reset(activityContext, itemInfo)
+            }
+        }
+
+    val resetFolderThumbnailPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_custom_seekbar_reset,
+            labelResId = R.string.folder_thumbnail_reset,
+            popupAction = handleResetFolderThumbnail,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        )
 }
 
 object FolderSystemShortcuts : PopupDataMapper {
 
-    override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? =
-        if (itemInfo.itemType == ITEM_TYPE_FOLDER) listOf(PopupDataSource.removePopupData) else null
+    override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
+        if (itemInfo.itemType != ITEM_TYPE_FOLDER) return null
+        return buildList {
+            add(PopupDataSource.setFolderThumbnailPopupData)
+            if (
+                itemInfo is FolderInfo &&
+                    itemInfo.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)
+            ) {
+                add(PopupDataSource.resetFolderThumbnailPopupData)
+            }
+            add(PopupDataSource.removePopupData)
+        }
+    }
 }
 
 object AppPairSystemShortcuts : PopupDataMapper {
