@@ -208,6 +208,8 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
             super.onCreate(savedInstanceState);
         }
 
+        private static final int REQUEST_READ_MEDIA_PHOTOS = 43;
+
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Bundle args = getArguments();
@@ -225,6 +227,8 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
             wireContactsToggle(screen);
             wireCalendarToggle(screen);
             wireFilesToggle(screen);
+            wireMediaToggle(screen, LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey(),
+                    REQUEST_READ_MEDIA_PHOTOS);
 
             if (mHighLightKey != null
                     && !isKeyInPreferenceGroup(mHighLightKey, screen)) {
@@ -253,6 +257,22 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
                     initPreferences((PreferenceGroup) preference);
                 }
             }
+        }
+
+        private void wireMediaToggle(PreferenceScreen screen, String key, int requestCode) {
+            if (!(screen.findPreference(key) instanceof TwoStatePreference toggle)) {
+                return;
+            }
+            if (toggle.isChecked() && !MediaProvider.hasPermission(requireContext())) {
+                toggle.setChecked(false);
+            }
+            toggle.setOnPreferenceChangeListener((preference, value) -> {
+                if (!((Boolean) value) || MediaProvider.hasPermission(requireContext())) {
+                    return true;
+                }
+                requestPermissions(MediaProvider.PERMISSIONS, requestCode);
+                return false;
+            });
         }
 
         private void wireFilesToggle(PreferenceScreen screen) {
@@ -327,6 +347,8 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
                 key = LauncherPrefs.SEARCH_EVENTS.getSharedPrefKey();
             } else if (requestCode == REQUEST_READ_MEDIA) {
                 key = LauncherPrefs.SEARCH_FILES.getSharedPrefKey();
+            } else if (requestCode == REQUEST_READ_MEDIA_PHOTOS) {
+                key = LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey();
             } else {
                 return;
             }
