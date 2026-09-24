@@ -22,6 +22,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.Flags
 import com.android.launcher3.LauncherState
+import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.uioverrides.QuickstepLauncher
 import com.android.launcher3.util.ListenableRef
 
@@ -30,6 +31,35 @@ class LauncherDepthController(
     private val launcher: QuickstepLauncher,
     blurState: ListenableRef<Boolean>,
 ) : DepthController<LauncherState, QuickstepLauncher>(launcher, blurState) {
+
+    private var workspaceBlurActive = false
+
+    init {
+        launcher.stateManager.addStateListener(
+            object : StateManager.StateListener<LauncherState> {
+                override fun onStateTransitionStart(toState: LauncherState) {
+                    blurWorkspaceDepthTargets()
+                }
+
+                override fun onStateTransitionComplete(finalState: LauncherState) {
+                    blurWorkspaceDepthTargets()
+                }
+            }
+        )
+    }
+
+    // A skipped blur step must not leave the workspace without the blur its state asks for.
+    override fun onBlurSkipped() {
+        if ((shouldBlurWorkspaceNow() && mCurrentBlur > 0) != workspaceBlurActive) {
+            blurWorkspaceDepthTargets()
+        }
+    }
+
+    private fun shouldBlurWorkspaceNow(): Boolean {
+        val stateManager = launcher.stateManager
+        val targetState = stateManager.targetState ?: stateManager.state
+        return stateManager.currentStableState.shouldBlurWorkspace(launcher, targetState)
+    }
 
     override fun shouldBlur(): Boolean {
         return super.shouldBlur() && !Flags.allAppsSurface()
@@ -50,8 +80,7 @@ class LauncherDepthController(
         val stateManager = launcher.stateManager
         val targetState = stateManager.targetState ?: stateManager.state
         // Only blur workspace if the current state wants to blur based on the target state.
-        val shouldBlurWorkspace =
-            stateManager.currentStableState.shouldBlurWorkspace(launcher, targetState)
+        val shouldBlurWorkspace = shouldBlurWorkspaceNow()
 
         val blurEffect =
             if (shouldBlurWorkspace && mCurrentBlur > 0)
@@ -69,6 +98,7 @@ class LauncherDepthController(
                 " mCurrentBlur: $mCurrentBlur" +
                 " mLauncher.getDepthBlurTargets(): ${launcher.depthBlurTargets}",
         )
+        workspaceBlurActive = blurEffect != null
         launcher.depthBlurTargets.forEach { it.setRenderEffect(blurEffect) }
         return shouldBlurWorkspace
     }

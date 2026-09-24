@@ -322,6 +322,7 @@ public class BaseDepthControllerImpl<
                 Log.v(TAG, "Skipping small blur delta. newBlur: " + newBlur + " previousBlur: "
                         + previousBlur + " delta: " + delta + " surface: " + blurSurface);
             }
+            onBlurSkipped();
             return;
         }
         mCurrentBlur = newBlur;
@@ -360,6 +361,9 @@ public class BaseDepthControllerImpl<
     }
 
     protected void onDepthAndBlurApplied() {}
+
+    /** Called when the window blur is left as it is because it would barely change. */
+    protected void onBlurSkipped() {}
 
     /**
      * Sets the early wakeup state.
