@@ -2142,6 +2142,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final float windowAlphaThreshold = useNothing
                     ? NothingAppAnimation.SHAPE_PROGRESS_START : 1f - SHAPE_PROGRESS_DURATION;
 
+            final float customEndRadius =
+                    (launcherView instanceof BubbleTextView btv && btv.isMultiSpan())
+                            ? btv.getIconBackgroundCornerRadius() : -1f;
+
             RectFSpringAnim.OnUpdateListener runner = new SpringAnimRunner(targets, targetRect,
                     closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
                 @Override
@@ -2149,6 +2153,15 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     return useNothing
                             ? NothingAppAnimation.getWindowAlpha(progress, false /* opening */)
                             : super.getWindowAlpha(progress);
+                }
+
+                @Override
+                public float getCornerRadius(float progress) {
+                    if (customEndRadius >= 0f) {
+                        return startWindowCornerRadius
+                                + progress * (customEndRadius - startWindowCornerRadius);
+                    }
+                    return super.getCornerRadius(progress);
                 }
 
                 @Override

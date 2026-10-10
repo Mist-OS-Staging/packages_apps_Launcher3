@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.Px
 import androidx.compose.ui.platform.ComposeView
+import com.android.launcher3.BubbleTextView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
@@ -124,8 +125,10 @@ open class PopupContainer<T : ActivityContext>(
         systemShortcuts: List<PopupData>,
         activityContext: ActivityContext,
         itemView: View,
+        extraRows: (() -> Unit)? = null,
     ) {
-        if (Flags.expandableLongPressMenu()) {
+        // Extra rows are plain views, which the compose popup cannot host.
+        if (Flags.expandableLongPressMenu() && extraRows == null) {
             showComposePopup(
                 systemShortcuts =
                     systemShortcuts.map { popupData ->
@@ -141,6 +144,7 @@ open class PopupContainer<T : ActivityContext>(
             )
         } else {
             systemShortcutContainer = inflateAndAdd(R.layout.system_shortcut_rows_container, this)
+            extraRows?.invoke()
             systemShortcuts.forEach { systemShortcut ->
                 val view: DeepShortcutView =
                     inflateAndAdd(R.layout.system_shortcut, systemShortcutContainer)
@@ -314,6 +318,20 @@ open class PopupContainer<T : ActivityContext>(
             return
         }
         popupContainer.getDescendantRectRelativeToSelf(originalView, outPos)
+        val multiSpanIcon = (originalView as? BubbleTextView)?.takeIf { it.isMultiSpan }
+        if (multiSpanIcon != null) {
+            val bgBounds = multiSpanIcon.multiSpanBackgroundBounds
+            val scale = originalView.scaleX
+            val viewLeft = outPos.left
+            val viewTop = outPos.top
+            outPos.set(
+                viewLeft + Math.round(bgBounds.left * scale),
+                viewTop + Math.round(bgBounds.top * scale),
+                viewLeft + Math.round(bgBounds.right * scale),
+                viewTop + Math.round(bgBounds.bottom * scale),
+            )
+            return
+        }
         outPos.top += originalView.paddingTop
         outPos.left += originalView.paddingLeft
         outPos.right -= originalView.paddingRight

@@ -19,11 +19,17 @@ package com.android.launcher3.popup
 import android.content.Context
 import android.os.Trace
 import android.view.View
+import com.android.launcher3.AppWidgetResizeFrame
+import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.Flags
 import com.android.launcher3.IconResizeFrame
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
+import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.popup.ui.PopupItem
 import com.android.launcher3.util.PackageUserKey
 import com.android.launcher3.util.ShortcutUtil
@@ -62,6 +68,37 @@ class PopupControllerForAppIcon<T> : PopupController<T> where T : Context, T : A
                     .filter { it != null }
                     .collect(Collectors.toList())
 
+            // The pixel-size handle stays for ordinary icons. This entry opens cell-span
+            // resizing, without which a new 1x1 icon could never become a super icon.
+            if (
+                activityContext is Launcher &&
+                    item is WorkspaceItemInfo &&
+                    item.container == CONTAINER_DESKTOP &&
+                    !icon.isMultiSpan
+            ) {
+                systemShortcuts.add(
+                    object :
+                        SystemShortcut<T>(
+                            R.drawable.ic_folder_style_featured,
+                            R.string.super_icon_resize,
+                            activityContext,
+                            item,
+                            icon,
+                            false,
+                        ) {
+                        override fun onClick(view: View) {
+                            val launcher = activityContext as Launcher
+                            if (LauncherPrefs.WORKSPACE_LOCK.get(launcher)) return
+                            val cellLayout =
+                                launcher.workspace.getParentCellLayoutForView(icon) ?: return
+                            // Close the pixel-size handle before opening the span handle.
+                            AbstractFloatingView.closeAllOpenViews(launcher, false)
+                            AppWidgetResizeFrame.showForAppIcon(icon, cellLayout)
+                        }
+                    }
+                )
+            }
+
             container =
                 PopupContainerWithArrow.create(
                     context = activityContext,
@@ -97,7 +134,14 @@ class PopupControllerForAppIcon<T> : PopupController<T> where T : Context, T : A
             }
             activityContext.refreshAndBindWidgetsForPackageUser(PackageUserKey.fromItemInfo(item))
             container.requestFocus()
-            IconResizeFrame.showForIcon(icon)
+            val cellLayout =
+                (activityContext as? Launcher)?.workspace?.getParentCellLayoutForView(icon)
+            if (cellLayout != null && icon.isMultiSpan) {
+                // Multi-span icons use the workspace resize frame instead of the icon-size one.
+                AppWidgetResizeFrame.showForAppIcon(icon, cellLayout)
+            } else {
+                IconResizeFrame.showForIcon(icon)
+            }
         } finally {
             logEvent(activityContext.statsLogManager, item.itemType, PopupEvent.OPEN)
             Trace.endSection()
