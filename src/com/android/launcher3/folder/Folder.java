@@ -805,6 +805,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         animatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationStart(Animator animation) {
+                // The expanded folder renders its own title in the footer. Hide only the
+                // collapsed workspace label; the folder contents and footer remain unchanged.
+                mFolderIcon.setFolderOpen(true);
                 if (Flags.enableExpressiveFolderExpansion()) {
                     Trace.beginSection("FolderSpringAnimationOpen");
                 }
@@ -1032,6 +1035,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mActivityContext.getDragController().removeDropTarget(this);
         clearFocus();
         if (mFolderIcon != null) {
+            mFolderIcon.setFolderOpen(false);
             mFolderIcon.setVisibility(View.VISIBLE);
             mFolderIcon.setIconVisible(true);
             mFolderIcon.mFolderName.getFloatingViewTextAlpha().setValue(
