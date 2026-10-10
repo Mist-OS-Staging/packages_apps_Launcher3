@@ -47,6 +47,7 @@ import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.RectFSpringAnim.DefaultSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.NothingSpringConfig;
+import com.android.quickstep.util.RectFSpringAnim.IconSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.TaskbarHotseatSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.WidgetSpringConfig;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
@@ -289,6 +290,10 @@ public abstract class SwipeUpAnimationLogic implements
             return false;
         }
 
+        public boolean shouldUseIconCloseAnimation() {
+            return false;
+        }
+
         @Nullable
         public TaskView getTargetTaskView() {
             return null;
@@ -412,6 +417,8 @@ public abstract class SwipeUpAnimationLogic implements
                 && NothingAppAnimation.isEnabled(mContext);
         RectFSpringAnim anim = new RectFSpringAnim(useNothing
                 ? new NothingSpringConfig(mContext, mDp, startRect, targetRect)
+                : homeAnimationFactory.shouldUseIconCloseAnimation()
+                ? new IconSpringConfig(mContext, mDp, startRect, targetRect)
                 : useTaskbarHotseatParams
                 ? new TaskbarHotseatSpringConfig(mContext, mDp, startRect, targetRect)
                 : (homeAnimationFactory.isWidget()

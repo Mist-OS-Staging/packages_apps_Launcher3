@@ -140,6 +140,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     protected final float mRectStiffness;
     private final float mRectDamping;
     private final boolean mNothing;
+    private final boolean mUseIconSpringConfig;
 
     public RectFSpringAnim(SpringConfig config) {
         mStartRect = config.startRect;
@@ -156,12 +157,17 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mRectStiffness = config.rectStiffness;
         mRectDamping = config.rectDamping;
         mNothing = config instanceof NothingSpringConfig;
+        mUseIconSpringConfig = config instanceof IconSpringConfig;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
 
     public RectF getTargetRect() {
         return mTargetRect;
+    }
+
+    public boolean isIconCloseAnimation() {
+        return mUseIconSpringConfig;
     }
 
     /** Returns true if this animation uses the Nothing OS style app transition. */
@@ -328,7 +334,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 mRectScaleAnim.skipToEnd();
             }
             mCurrentScaleProgress = mRectScaleAnim.getSpring().getFinalPosition();
-            if (mNothing) {
+            if (mNothing || mUseIconSpringConfig) {
                 // skipToEnd() only lands on the next frame, snap to the target right away.
                 mCurrentCenterX = mTargetRect.centerX();
                 mCurrentY = getTrackedYFromRect(mTargetRect);
@@ -526,6 +532,31 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 }
             }
             return tracking;
+        }
+    }
+
+    public static final class IconSpringConfig extends DefaultSpringConfig {
+
+        public IconSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect);
+            tracking = TRACKING_CENTER;
+            stiffnessX = 700f;
+            stiffnessY = 900f;
+            rectStiffness = 900f;
+            dampingX = 0.85f;
+            dampingY = 0.85f;
+            rectDamping = 0.85f;
+            // Keep the fluid curves when the user picked fluid motion.
+            if (com.android.internal.util.mist.MistifyFluidMotionHelper
+                    .isFluidAnimationEnabled(context)) {
+                stiffnessX = com.android.internal.util.mist.MistifyFluidMotionHelper
+                        .SPRING_STIFFNESS_FLUID;
+                stiffnessY = stiffnessX;
+                dampingX = com.android.internal.util.mist.MistifyFluidMotionHelper
+                        .SPRING_DAMPING_RATIO_FLUID;
+                dampingY = dampingX;
+            }
         }
     }
 

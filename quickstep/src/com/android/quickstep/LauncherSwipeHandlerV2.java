@@ -56,6 +56,7 @@ import com.android.quickstep.util.AnimationBoost;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.MistBarAnimation;
+import com.android.quickstep.util.OosAppCloseAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.TaskViewSimulator;
@@ -199,11 +200,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             return createWidgetHomeAnimationFactory((LauncherAppWidgetHostView) workspaceView,
                     isTargetTranslucent, runningTaskTarget);
         }
-        return createIconHomeAnimationFactory(workspaceView, targetTaskView);
+        return createIconHomeAnimationFactory(workspaceView, targetTaskView, isTargetTranslucent);
     }
 
     private HomeAnimationFactory createIconHomeAnimationFactory(
-            View workspaceView, @Nullable TaskView targetTaskView) {
+            View workspaceView, @Nullable TaskView targetTaskView, boolean isTargetTranslucent) {
         RectF iconLocation = new RectF();
         FloatingIconView floatingIconView = getFloatingIconView(mContainer, workspaceView, null,
                 mContainer.getTaskbarInteractor() == null
@@ -261,9 +262,26 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             }
 
             @Override
+            public boolean shouldUseIconCloseAnimation() {
+                // Nothing transitions have their own icon animation.
+                return !isNothingAnimation()
+                        && isAnimatingIntoIcon()
+                        && !isTargetTranslucent
+                        && !mDp.getDeviceProperties().isTablet()
+                        && !mDp.isTaskbarPresent
+                        && targetTaskView == null
+                        && !mIsSwipeForSplit
+                        && !mIsSwipingPipToHome
+                        && mRemoteTargetHandles.length == 1;
+            }
+
+            @Override
             protected float getWindowAlpha(float progress) {
-                return isNothingAnimation()
-                        ? NothingAppAnimation.getWindowAlpha(progress, false /* opening */)
+                if (isNothingAnimation()) {
+                    return NothingAppAnimation.getWindowAlpha(progress, false /* opening */);
+                }
+                return shouldUseIconCloseAnimation()
+                        ? OosAppCloseAnimation.getWindowAlpha(progress)
                         : super.getWindowAlpha(progress);
             }
 
@@ -278,10 +296,13 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 // the alpha to reduce the blur effect behind the window. Nothing keeps the icon
                 // fully opaque below the fading window.
                 boolean nothing = isNothingAnimation();
+                boolean useIconCloseAnimation = shouldUseIconCloseAnimation();
                 float iconAlpha = nothing ? 1f
+                        : useIconCloseAnimation ? OosAppCloseAnimation.getIconAlpha(progress)
                         : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
-                float shapeProgressStart = nothing
-                        ? NothingAppAnimation.SHAPE_PROGRESS_START : windowAlphaThreshold;
+                float shapeProgressStart = nothing ? NothingAppAnimation.SHAPE_PROGRESS_START
+                        : useIconCloseAnimation ? OosAppCloseAnimation.SHAPE_PROGRESS_START
+                        : windowAlphaThreshold;
                 floatingIconView.update(iconAlpha, currentRect, progress, shapeProgressStart,
                         radius, false, overlayAlpha);
             }
