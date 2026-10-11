@@ -544,6 +544,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val WALLPAPER_CAROUSEL_LOCKSCREEN = backedUpItem("pref_wallpaper_carousel_lockscreen", true)
         @JvmField val APP_DRAWER_STYLE = backedUpItem("pref_app_drawer_style", "normal")
         @JvmField val APP_DRAWER_STYLE_IOS_MIGRATED = nonRestorableItem("pref_app_drawer_style_ios_migrated", false)
+        @JvmField val ALTERNATIVE_WALLPAPER_ZOOMING = backedUpItem("pref_alternative_wallpaper_zooming", true)
     }
 }
 

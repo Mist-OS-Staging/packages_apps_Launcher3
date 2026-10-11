@@ -17,6 +17,9 @@ package com.android.quickstep.util;
 
 import static android.os.Trace.TRACE_TAG_APP;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.gui.EarlyWakeupInfo;
@@ -131,6 +134,11 @@ public class BaseDepthControllerImpl<
     /** Last zoom sent to the wallpaper, and the window it was sent for. */
     private float mLastWallpaperZoom = -1f;
     private IBinder mLastWallpaperZoomToken;
+    private boolean mWallpaperZoomSuppressed;
+    private volatile long mWallpaperZoomRequestId;
+    @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
+    private float mWallpaperZoomHandoffTarget;
+    private static final long WALLPAPER_ZOOM_HANDOFF_DURATION_MS = 700;
 
     private SurfaceControl mBlurSurface = null;
 
@@ -144,6 +152,10 @@ public class BaseDepthControllerImpl<
                     } else if (LauncherPrefs.APP_DRAWER_OPACITY.getSharedPrefKey().equals(key)
                             || LauncherPrefs.RECENTS_OPACITY.getSharedPrefKey().equals(key)) {
                         applyDepthAndBlur();
+                    } else if (LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.getSharedPrefKey()
+                                    .equals(key)) {
+                        applyWallpaperZoom(/* force */ true);
                     }
                 }
             };
@@ -176,10 +188,16 @@ public class BaseDepthControllerImpl<
         mEarlyWakeupInfo.trace = BaseDepthControllerImpl.class.getName();
 
         LauncherPrefs.get(container).addListener(mBlurDepthListener, LauncherPrefs.BLUR_DEPTH,
-                LauncherPrefs.APP_DRAWER_OPACITY, LauncherPrefs.RECENTS_OPACITY);
-        mContainer.closeOnDestroy(() -> LauncherPrefs.get(container)
-                .removeListener(mBlurDepthListener, LauncherPrefs.BLUR_DEPTH,
-                        LauncherPrefs.APP_DRAWER_OPACITY, LauncherPrefs.RECENTS_OPACITY));
+                LauncherPrefs.APP_DRAWER_OPACITY, LauncherPrefs.RECENTS_OPACITY,
+                LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
+                LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING);
+        mContainer.closeOnDestroy(() -> {
+            cancelWallpaperZoomHandoff();
+            LauncherPrefs.get(container).removeListener(mBlurDepthListener,
+                    LauncherPrefs.BLUR_DEPTH, LauncherPrefs.APP_DRAWER_OPACITY,
+                    LauncherPrefs.RECENTS_OPACITY, LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
+                    LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING);
+        });
 
         mContainer.closeOnDestroy(blurState.forEach(mContainer.getUiExecutor(), blurEnabled -> {
             if (mCrossWindowBlursEnabled == blurEnabled) {
@@ -272,24 +290,7 @@ public class BaseDepthControllerImpl<
     private void applyDepthAndBlur(@Nullable SurfaceTransaction surfaceTransaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
 
-        IBinder windowToken = mContainer.getRootView().getWindowToken();
-        float wallpaperZoom = mDepth;
-        if (Flags.enableExpressiveFolderExpansion()) {
-            wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
-        }
-
-        if (windowToken != null) {
-            float zoom = LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer) ? wallpaperZoom : 1;
-            if (windowToken != mLastWallpaperZoomToken
-                    || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
-                    || (zoom == 0f && mLastWallpaperZoom != 0f)
-                    || (zoom == 1f && mLastWallpaperZoom != 1f)) {
-                Executors.UI_HELPER_EXECUTOR.execute(
-                        () -> mWallpaperManager.setWallpaperZoomOut(windowToken, zoom));
-                mLastWallpaperZoom = zoom;
-                mLastWallpaperZoomToken = windowToken;
-            }
-        }
+        applyWallpaperZoom(/* force */ false);
 
         if (!BlurUtils.supportsBlursOnWindows()) {
             return;
@@ -358,6 +359,105 @@ public class BaseDepthControllerImpl<
         }
 
         onDepthAndBlurApplied();
+    }
+
+    /** Stops zooming the wallpaper while System UI owns it, such as on the lock screen. */
+    public void setWallpaperZoomSuppressed(boolean suppressed) {
+        if (mWallpaperZoomSuppressed == suppressed) {
+            return;
+        }
+        mWallpaperZoomSuppressed = suppressed;
+        if (suppressed) {
+            cancelWallpaperZoomHandoff();
+            applyWallpaperZoom(/* force */ true);
+        } else {
+            animateWallpaperZoomHandoff();
+        }
+    }
+
+    private void applyWallpaperZoom(boolean force) {
+        float zoom = getWallpaperZoom();
+        if (!force && mWallpaperZoomHandoffAnimator != null
+                && Float.compare(zoom, mWallpaperZoomHandoffTarget) == 0) {
+            return;
+        }
+        cancelWallpaperZoomHandoff();
+        submitWallpaperZoom(zoom, force);
+    }
+
+    private float getWallpaperZoom() {
+        if (mWallpaperZoomSuppressed) {
+            return 0f;
+        }
+        if (!LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer)) {
+            return 1f;
+        }
+        float wallpaperZoom = mDepth;
+        if (Flags.enableExpressiveFolderExpansion()) {
+            wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
+        }
+        return LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.get(mContainer)
+                ? 1f - wallpaperZoom : wallpaperZoom;
+    }
+
+    private void submitWallpaperZoom(float zoom, boolean force) {
+        if (mContainer.getRootView() == null) {
+            return;
+        }
+        IBinder windowToken = mContainer.getRootView().getWindowToken();
+        if (windowToken == null) {
+            return;
+        }
+        if (force
+                || windowToken != mLastWallpaperZoomToken
+                || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
+                || (zoom == 0f && mLastWallpaperZoom != 0f)
+                || (zoom == 1f && mLastWallpaperZoom != 1f)) {
+            final long requestId = ++mWallpaperZoomRequestId;
+            Executors.UI_HELPER_EXECUTOR.execute(() -> {
+                // Only the newest zoom matters.
+                if (requestId == mWallpaperZoomRequestId) {
+                    mWallpaperManager.setWallpaperZoomOut(windowToken, zoom);
+                }
+            });
+            mLastWallpaperZoom = zoom;
+            mLastWallpaperZoomToken = windowToken;
+        }
+    }
+
+    private void animateWallpaperZoomHandoff() {
+        cancelWallpaperZoomHandoff();
+
+        float targetZoom = getWallpaperZoom();
+        float startZoom = mLastWallpaperZoom < 0f ? targetZoom : mLastWallpaperZoom;
+        if (Float.compare(startZoom, targetZoom) == 0) {
+            submitWallpaperZoom(targetZoom, /* force */ true);
+            return;
+        }
+
+        ValueAnimator animator = ValueAnimator.ofFloat(startZoom, targetZoom);
+        mWallpaperZoomHandoffTarget = targetZoom;
+        mWallpaperZoomHandoffAnimator = animator;
+        animator.setDuration(WALLPAPER_ZOOM_HANDOFF_DURATION_MS);
+        animator.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
+        animator.addUpdateListener(animation -> submitWallpaperZoom(
+                (Float) animation.getAnimatedValue(), /* force */ false));
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mWallpaperZoomHandoffAnimator == animation) {
+                    mWallpaperZoomHandoffAnimator = null;
+                }
+            }
+        });
+        animator.start();
+    }
+
+    private void cancelWallpaperZoomHandoff() {
+        if (mWallpaperZoomHandoffAnimator != null) {
+            mWallpaperZoomHandoffAnimator.cancel();
+            mWallpaperZoomHandoffAnimator = null;
+        }
     }
 
     protected void onDepthAndBlurApplied() {}
