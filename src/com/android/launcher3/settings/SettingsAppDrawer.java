@@ -50,6 +50,8 @@ import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.search.universal.CalendarProvider;
 import com.android.launcher3.search.universal.ContactProvider;
 import com.android.launcher3.search.universal.MediaProvider;
+import com.android.launcher3.search.universal.PhotoIndex;
+import com.android.launcher3.search.universal.SearchHistory;
 import com.android.launcher3.util.SettingsCache;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
@@ -116,6 +118,10 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+        if (LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey().equals(key)
+                && !LauncherPrefs.SEARCH_PHOTOS.get(this)) {
+            PhotoIndex.cancel(this);
+        }
         if (LauncherPrefs.DRAWER_SEARCH.getSharedPrefKey().equals(key) ||
                   LauncherPrefs.ALL_APPS_DARK_TEXT.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.getSharedPrefKey().equals(key) ||
@@ -184,6 +190,8 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
         private static final int REQUEST_READ_CONTACTS = 40;
         private static final int REQUEST_READ_CALENDAR = 41;
         private static final int REQUEST_READ_MEDIA = 42;
+        private static final int REQUEST_READ_MEDIA_PHOTOS = 43;
+        private static final int REQUEST_READ_SCREENSHOTS = 44;
 
         private boolean mRestartOnResume = false;
 
@@ -208,8 +216,6 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
             super.onCreate(savedInstanceState);
         }
 
-        private static final int REQUEST_READ_MEDIA_PHOTOS = 43;
-
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Bundle args = getArguments();
@@ -224,11 +230,7 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
 
             PreferenceScreen screen = getPreferenceScreen();
             initPreferences(screen);
-            wireContactsToggle(screen);
-            wireCalendarToggle(screen);
-            wireFilesToggle(screen);
-            wireMediaToggle(screen, LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey(),
-                    REQUEST_READ_MEDIA_PHOTOS);
+            wireSearchPreferences(screen);
 
             if (mHighLightKey != null
                     && !isKeyInPreferenceGroup(mHighLightKey, screen)) {
@@ -259,76 +261,62 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
             }
         }
 
-        private void wireMediaToggle(PreferenceScreen screen, String key, int requestCode) {
-            if (!(screen.findPreference(key) instanceof TwoStatePreference toggle)) {
+        private void wireSearchPreferences(PreferenceScreen screen) {
+            if (screen == null) {
                 return;
             }
-            if (toggle.isChecked() && !MediaProvider.hasPermission(requireContext())) {
-                toggle.setChecked(false);
-            }
-            toggle.setOnPreferenceChangeListener((preference, value) -> {
-                if (!((Boolean) value) || MediaProvider.hasPermission(requireContext())) {
-                    return true;
+            Preference suggestions = screen.findPreference(
+                    LauncherPrefs.SEARCH_WEB_SUGGESTIONS.getSharedPrefKey());
+            Preference engine = screen.findPreference(
+                    LauncherPrefs.SEARCH_ENGINE.getSharedPrefKey());
+            if (suggestions != null) {
+                suggestions.setEnabled(!"default".equals(
+                        LauncherPrefs.SEARCH_ENGINE.get(requireContext())));
+                if (engine != null) {
+                    engine.setOnPreferenceChangeListener((preference, value) -> {
+                        suggestions.setEnabled(!"default".equals(value));
+                        return true;
+                    });
                 }
-                requestPermissions(MediaProvider.PERMISSIONS, requestCode);
-                return false;
-            });
+            }
+            wirePermissionToggle(screen, LauncherPrefs.SEARCH_CONTACTS.getSharedPrefKey(),
+                    REQUEST_READ_CONTACTS, new String[]{android.Manifest.permission.READ_CONTACTS},
+                    () -> ContactProvider.hasPermission(requireContext()));
+            wirePermissionToggle(screen, LauncherPrefs.SEARCH_EVENTS.getSharedPrefKey(),
+                    REQUEST_READ_CALENDAR, new String[]{android.Manifest.permission.READ_CALENDAR},
+                    () -> CalendarProvider.hasPermission(requireContext()));
+            wirePermissionToggle(screen, LauncherPrefs.SEARCH_FILES.getSharedPrefKey(),
+                    REQUEST_READ_MEDIA, MediaProvider.PERMISSIONS,
+                    () -> MediaProvider.hasPermission(requireContext()));
+            wirePermissionToggle(screen, LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey(),
+                    REQUEST_READ_MEDIA_PHOTOS, MediaProvider.IMAGE_PERMISSIONS,
+                    () -> MediaProvider.hasImagePermission(requireContext()));
+            wirePermissionToggle(screen, LauncherPrefs.SEARCH_RECENT_SCREENSHOTS.getSharedPrefKey(),
+                    REQUEST_READ_SCREENSHOTS, MediaProvider.IMAGE_PERMISSIONS,
+                    () -> MediaProvider.hasImagePermission(requireContext()));
+            Preference clear = screen.findPreference("pref_search_clear_history");
+            if (clear != null) {
+                clear.setOnPreferenceClickListener(preference -> {
+                    SearchHistory.clear(requireContext());
+                    return true;
+                });
+            }
         }
 
-        private void wireFilesToggle(PreferenceScreen screen) {
-            Preference pref = screen.findPreference(
-                    LauncherPrefs.SEARCH_FILES.getSharedPrefKey());
+        private void wirePermissionToggle(PreferenceScreen screen, String key, int requestCode,
+                String[] permissions, java.util.function.BooleanSupplier hasPermission) {
+            Preference pref = screen.findPreference(key);
             if (!(pref instanceof TwoStatePreference toggle)) {
                 return;
             }
-            if (toggle.isChecked() && !MediaProvider.hasPermission(requireContext())) {
+            if (toggle.isChecked() && !hasPermission.getAsBoolean()) {
                 toggle.setChecked(false);
             }
             toggle.setOnPreferenceChangeListener((preference, value) -> {
-                if (!((Boolean) value) || MediaProvider.hasPermission(requireContext())) {
+                if (!((Boolean) value) || hasPermission.getAsBoolean()) {
                     return true;
                 }
-                requestPermissions(MediaProvider.PERMISSIONS, REQUEST_READ_MEDIA);
-                return false;
-            });
-        }
-
-        private void wireCalendarToggle(PreferenceScreen screen) {
-            Preference pref = screen.findPreference(
-                    LauncherPrefs.SEARCH_EVENTS.getSharedPrefKey());
-            if (!(pref instanceof TwoStatePreference toggle)) {
-                return;
-            }
-            if (toggle.isChecked() && !CalendarProvider.hasPermission(requireContext())) {
-                toggle.setChecked(false);
-            }
-            toggle.setOnPreferenceChangeListener((preference, value) -> {
-                if (!((Boolean) value) || CalendarProvider.hasPermission(requireContext())) {
-                    return true;
-                }
-                requestPermissions(
-                        new String[]{android.Manifest.permission.READ_CALENDAR},
-                        REQUEST_READ_CALENDAR);
-                return false;
-            });
-        }
-
-        private void wireContactsToggle(PreferenceScreen screen) {
-            Preference pref = screen.findPreference(
-                    LauncherPrefs.SEARCH_CONTACTS.getSharedPrefKey());
-            if (!(pref instanceof TwoStatePreference toggle)) {
-                return;
-            }
-            if (toggle.isChecked() && !ContactProvider.hasPermission(requireContext())) {
-                toggle.setChecked(false);
-            }
-            toggle.setOnPreferenceChangeListener((preference, value) -> {
-                if (!((Boolean) value) || ContactProvider.hasPermission(requireContext())) {
-                    return true;
-                }
-                requestPermissions(
-                        new String[]{android.Manifest.permission.READ_CONTACTS},
-                        REQUEST_READ_CONTACTS);
+                requestPermissions(permissions, requestCode);
                 return false;
             });
         }
@@ -337,28 +325,32 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
         public void onRequestPermissionsResult(int requestCode, String[] permissions,
                 int[] grantResults) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-            if (getPreferenceScreen() == null) {
+            if (getPreferenceScreen() == null || !isAdded()) {
                 return;
             }
             String key;
+            boolean granted;
             if (requestCode == REQUEST_READ_CONTACTS) {
                 key = LauncherPrefs.SEARCH_CONTACTS.getSharedPrefKey();
+                granted = ContactProvider.hasPermission(requireContext());
             } else if (requestCode == REQUEST_READ_CALENDAR) {
                 key = LauncherPrefs.SEARCH_EVENTS.getSharedPrefKey();
+                granted = CalendarProvider.hasPermission(requireContext());
             } else if (requestCode == REQUEST_READ_MEDIA) {
                 key = LauncherPrefs.SEARCH_FILES.getSharedPrefKey();
+                granted = MediaProvider.hasPermission(requireContext());
             } else if (requestCode == REQUEST_READ_MEDIA_PHOTOS) {
                 key = LauncherPrefs.SEARCH_PHOTOS.getSharedPrefKey();
+                granted = MediaProvider.hasImagePermission(requireContext());
+            } else if (requestCode == REQUEST_READ_SCREENSHOTS) {
+                key = LauncherPrefs.SEARCH_RECENT_SCREENSHOTS.getSharedPrefKey();
+                granted = MediaProvider.hasImagePermission(requireContext());
             } else {
                 return;
             }
-            boolean granted = false;
-            for (int result : grantResults) {
-                granted |= result == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            }
             Preference pref = getPreferenceScreen().findPreference(key);
-            if (granted && pref instanceof TwoStatePreference toggle) {
-                toggle.setChecked(true);
+            if (pref instanceof TwoStatePreference toggle) {
+                toggle.setChecked(granted);
             }
         }
 
@@ -368,12 +360,19 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
                 if (pref.getKey() != null && pref.getKey().equals(targetKey)) {
                     return true;
                 }
+                if (pref instanceof PreferenceGroup && !(pref instanceof PreferenceScreen)
+                        && isKeyInPreferenceGroup(targetKey, (PreferenceGroup) pref)) {
+                    return true;
+                }
             }
             return false;
         }
 
         @Nullable
         private PreferenceScreen findParentPreference(PreferenceScreen parent, String targetKey) {
+            if (isKeyInPreferenceGroup(targetKey, parent)) {
+                return parent;
+            }
             for (int i = 0; i < parent.getPreferenceCount(); i++) {
                 Preference pref = parent.getPreference(i);
                 if (pref instanceof PreferenceScreen) {
@@ -419,6 +418,7 @@ public class SettingsAppDrawer extends ExpressiveSettingsActivity
         @Override
         public void onResume() {
             super.onResume();
+            wireSearchPreferences(getPreferenceScreen());
 
             if (isAdded() && !mPreferenceHighlighted) {
                 PreferenceHighlighter highlighter = createHighlighter();

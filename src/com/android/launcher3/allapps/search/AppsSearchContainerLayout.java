@@ -81,6 +81,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     private final SpannableStringBuilder mSearchQueryBuilder;
 
     private ActivityAllAppsContainerView<?> mAppsView;
+    private String mResultQuery;
+    private boolean mPrivateSpaceQueryHandled;
 
     // The amount of pixels to shift down and overlap with the rest of the content.
     private final int mContentOverlap;
@@ -154,6 +156,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         }
         if (mAppsView != null) {
             mAppsView.getAppsStore().addUpdateListener(this);
+            mSearchBarController.refreshSearchResult();
         }
         CrossWindowBlurListeners blurListeners = CrossWindowBlurListeners.getInstance();
         blurListeners.addListener(getContext().getMainExecutor(), mBlurListener);
@@ -165,6 +168,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         super.onDetachedFromWindow();
         if (mAppsView != null) {
             mAppsView.getAppsStore().removeUpdateListener(this);
+            mSearchBarController.cancelSearch();
         }
         CrossWindowBlurListeners.getInstance().removeListener(mBlurListener);
         onBlurEnabledChanged(false);
@@ -397,13 +401,24 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     public void initializeSearch(ActivityAllAppsContainerView<?> appsView) {
         mAppsView = appsView;
         UniversalSearchAlgorithm algorithm =
-                new UniversalSearchAlgorithm(getContext(), mLauncher.getUiExecutor());
+                new UniversalSearchAlgorithm(getContext());
         algorithm.setQueryHandler(query -> {
             setText(query);
             setSelection(query.length());
         });
         mSearchBarController.initialize(algorithm, this, mLauncher, this);
         updateWidthState();
+        if (isAttachedToWindow()) {
+            mAppsView.getAppsStore().addUpdateListener(this);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && mAppsView != null) {
+            mSearchBarController.refreshSearchResult();
+        }
     }
 
     @Override
@@ -449,11 +464,25 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     @Override
     public void onSearchResult(String query, ArrayList<AdapterItem> items) {
         if (query.equalsIgnoreCase(getContext().getString(R.string.private_space_label))) {
-            privateSpaceQuery();
+            if (!mPrivateSpaceQueryHandled) {
+                mPrivateSpaceQueryHandled = true;
+                if (mAppsView != null) {
+                    mAppsView.onClearSearchResult();
+                }
+                mResultQuery = null;
+                privateSpaceQuery();
+            }
             return;
         }
+        mPrivateSpaceQueryHandled = false;
         if (items != null && mAppsView != null) {
-            mAppsView.setSearchResults(items);
+            if (query.trim().isEmpty() && items.isEmpty()) {
+                mAppsView.onClearSearchResult();
+                mResultQuery = null;
+            } else {
+                mAppsView.setSearchResults(items, !query.equals(mResultQuery));
+                mResultQuery = query;
+            }
         }
         updateWidthState();
     }
@@ -466,6 +495,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         if (mAppsView != null) {
             mAppsView.onClearSearchResult();
         }
+        mResultQuery = null;
+        mPrivateSpaceQueryHandled = false;
         updateWidthState();
         invalidate();
     }
@@ -569,7 +600,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     private void privateSpaceQuery() {
         if (mAppsView == null) return;
         PrivateProfileManager privateProfileManager = mAppsView.getPrivateProfileManager();
-        if (privateProfileManager.isPrivateSpaceHidden()) {
+        if (privateProfileManager != null && privateProfileManager.isPrivateSpaceHidden()) {
             privateProfileManager.setQuietMode(false);
         } else if (!mAppsView.hasPrivateProfile()) {
             final Intent privateSpaceSettingsIntent =
