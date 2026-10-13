@@ -70,6 +70,15 @@ public class DepthController<
 
     public DepthController(CONTAINER container, ListenableRef<Boolean> blurState) {
         super(container, blurState);
+        container.closeOnDestroy(() -> {
+            removeOnDrawListener();
+            View rootView = mContainer.getRootView();
+            if (rootView != null && mOnAttachListener != null) {
+                rootView.removeOnAttachStateChangeListener(mOnAttachListener);
+                mOnAttachListener = null;
+                mContainer.getScrimView().removeOpaquenessListener(mOpaquenessListener);
+            }
+        });
     }
 
     private void onContainerDraw() {
@@ -85,6 +94,9 @@ public class DepthController<
     }
 
     private void ensureDependencies() {
+        if (isDisposed()) {
+            return;
+        }
         View rootView = mContainer.getRootView();
         if (rootView == null) {
             return;
@@ -102,7 +114,11 @@ public class DepthController<
             }
 
             @Override
-            public void onViewDetachedFromWindow(View view) { }
+            public void onViewDetachedFromWindow(View view) {
+                onWallpaperWindowDetached();
+                removeOnDrawListener();
+                mContainer.getScrimView().removeOpaquenessListener(mOpaquenessListener);
+            }
         };
         rootView.addOnAttachStateChangeListener(mOnAttachListener);
         if (rootView.isAttachedToWindow()) {
@@ -114,7 +130,11 @@ public class DepthController<
      * Sets if the underlying activity is started or not
      */
     public void setActivityStarted(boolean isStarted) {
+        if (isDisposed()) {
+            return;
+        }
         if (isStarted) {
+            ensureDependencies();
             addOnDrawListener();
         } else {
             removeOnDrawListener();
@@ -186,6 +206,9 @@ public class DepthController<
     }
 
     private void addOnDrawListener() {
+        if (isDisposed()) {
+            return;
+        }
         mRemoveOnDrawListenerCancelled = true;
         if (mIsOnDrawListenerAdded) {
             return;

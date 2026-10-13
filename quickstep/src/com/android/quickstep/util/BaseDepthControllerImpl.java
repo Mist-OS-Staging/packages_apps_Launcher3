@@ -134,6 +134,7 @@ public class BaseDepthControllerImpl<
     /** Last zoom sent to the wallpaper, and the window it was sent for. */
     private float mLastWallpaperZoom = -1f;
     private IBinder mLastWallpaperZoomToken;
+    private boolean mDisposed;
     private boolean mWallpaperZoomSuppressed;
     private volatile long mWallpaperZoomRequestId;
     @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
@@ -192,7 +193,8 @@ public class BaseDepthControllerImpl<
                 LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
                 LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING);
         mContainer.closeOnDestroy(() -> {
-            cancelWallpaperZoomHandoff();
+            mDisposed = true;
+            onWallpaperWindowDetached();
             LauncherPrefs.get(container).removeListener(mBlurDepthListener,
                     LauncherPrefs.BLUR_DEPTH, LauncherPrefs.APP_DRAWER_OPACITY,
                     LauncherPrefs.RECENTS_OPACITY, LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
@@ -262,7 +264,7 @@ public class BaseDepthControllerImpl<
     }
 
     public void pauseBlursOnWindows(boolean pause) {
-        if (mPauseBlurs == pause) {
+        if (mDisposed || mPauseBlurs == pause) {
             return;
         }
         mPauseBlurs = pause;
@@ -289,7 +291,9 @@ public class BaseDepthControllerImpl<
      */
     private void applyDepthAndBlur(@Nullable SurfaceTransaction surfaceTransaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
-
+        if (mDisposed) {
+            return;
+        }
         applyWallpaperZoom(/* force */ false);
 
         if (!BlurUtils.supportsBlursOnWindows()) {
@@ -363,7 +367,7 @@ public class BaseDepthControllerImpl<
 
     /** Stops zooming the wallpaper while System UI owns it, such as on the lock screen. */
     public void setWallpaperZoomSuppressed(boolean suppressed) {
-        if (mWallpaperZoomSuppressed == suppressed) {
+        if (mDisposed || mWallpaperZoomSuppressed == suppressed) {
             return;
         }
         mWallpaperZoomSuppressed = suppressed;
@@ -375,7 +379,23 @@ public class BaseDepthControllerImpl<
         }
     }
 
+    /** Forgets the zoom sent to a window that is going away. */
+    protected void onWallpaperWindowDetached() {
+        cancelWallpaperZoomHandoff();
+        ++mWallpaperZoomRequestId;
+        mLastWallpaperZoomToken = null;
+        mLastWallpaperZoom = -1f;
+    }
+
+    /** Whether the container owning this controller was destroyed. */
+    protected final boolean isDisposed() {
+        return mDisposed;
+    }
+
     private void applyWallpaperZoom(boolean force) {
+        if (mDisposed) {
+            return;
+        }
         float zoom = getWallpaperZoom();
         if (!force && mWallpaperZoomHandoffAnimator != null
                 && Float.compare(zoom, mWallpaperZoomHandoffTarget) == 0) {
@@ -401,6 +421,9 @@ public class BaseDepthControllerImpl<
     }
 
     private void submitWallpaperZoom(float zoom, boolean force) {
+        if (mDisposed) {
+            return;
+        }
         if (mContainer.getRootView() == null) {
             return;
         }
