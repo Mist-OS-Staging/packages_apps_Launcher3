@@ -373,10 +373,9 @@ public class BaseDepthControllerImpl<
         mWallpaperZoomSuppressed = suppressed;
         if (suppressed) {
             cancelWallpaperZoomHandoff();
-            applyWallpaperZoom(/* force */ true);
-        } else {
-            animateWallpaperZoomHandoff();
+            return;
         }
+        animateWallpaperZoomHandoff();
     }
 
     /** Forgets the zoom sent to a window that is going away. */
@@ -393,7 +392,7 @@ public class BaseDepthControllerImpl<
     }
 
     private void applyWallpaperZoom(boolean force) {
-        if (mDisposed) {
+        if (mDisposed || mWallpaperZoomSuppressed) {
             return;
         }
         float zoom = getWallpaperZoom();
