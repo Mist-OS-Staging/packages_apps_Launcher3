@@ -1189,6 +1189,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         } else if (ALL_APPS.equals(state) && DRAWER_OPEN_KEYBOARD.get(this)) {
             getAppsView().getSearchUiManager().focusSearchField();
         }
+        if (!ALL_APPS.equals(state)) {
+            getAppsView().setUniversalSearchActive(false);
+        }
         setTitle(state);
     }
 
@@ -2719,7 +2722,8 @@ public class Launcher extends StatefulActivity<LauncherState>
     }
 
     public boolean canOpenAllApps() {
-        return !isIosStyleDrawer();
+        return !isIosStyleDrawer()
+                || (mAppsView != null && mAppsView.isUniversalSearchActive());
     }
 
     /** True when a swipe up has something to show: all apps, or the app library. */

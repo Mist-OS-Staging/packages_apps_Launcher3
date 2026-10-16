@@ -191,6 +191,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private View mBottomSheetHandleArea;
     private boolean mHasWorkApps;
     private boolean mHasPrivateApps;
+    private boolean mUniversalSearchActive;
     private float[] mBottomSheetCornerRadii;
     private ScrimView mScrimView;
     private int mHeaderColor;
@@ -332,15 +333,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected void onFinishInflate() {
         super.onFinishInflate();
 
-        if (LauncherPrefs.DRAWER_SEARCH.get(getContext())) {
-            mSearchContainer.setVisibility(View.VISIBLE);
-            if (!LauncherPrefs.DOCK_THEME.get(getContext())) {
-                getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google);
-            } else {
-                getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google_themed);
-            }
+        mSearchContainer.setVisibility(
+                LauncherPrefs.DRAWER_SEARCH.get(getContext()) ? View.VISIBLE : View.GONE);
+        if (!LauncherPrefs.DOCK_THEME.get(getContext())) {
+            getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google);
         } else {
-            mSearchContainer.setVisibility(View.GONE);
+            getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google_themed);
         }
 
         mAH.get(SEARCH).setup(mSearchRecyclerView,
@@ -402,6 +400,26 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public SearchUiManager getSearchUiManager() {
         return mSearchUiManager;
+    }
+
+    public boolean isUniversalSearchActive() {
+        return mUniversalSearchActive;
+    }
+
+    /** Opens the drawer straight into search, even with the drawer search bar turned off. */
+    public void setUniversalSearchActive(boolean active) {
+        if (mUniversalSearchActive == active) {
+            return;
+        }
+        mUniversalSearchActive = active;
+        if (!LauncherPrefs.DRAWER_SEARCH.get(getContext())) {
+            mSearchContainer.setVisibility(active ? View.VISIBLE : View.GONE);
+            rebindAdapters(true);
+        }
+        if (active) {
+            // Hide the app grid before the container is shown, without waiting for results.
+            animateToSearchState(true, 0);
+        }
     }
 
     public View getSearchView() {
