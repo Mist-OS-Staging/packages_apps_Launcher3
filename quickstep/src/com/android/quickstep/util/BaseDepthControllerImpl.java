@@ -42,7 +42,6 @@ import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.statehandlers.BaseDepthController;
 import com.android.launcher3.statemanager.BaseState;
 import com.android.launcher3.statemanager.StatefulContainer;
-import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.ListenableRef;
 import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
@@ -136,7 +135,6 @@ public class BaseDepthControllerImpl<
     private IBinder mLastWallpaperZoomToken;
     private boolean mDisposed;
     private boolean mWallpaperZoomSuppressed;
-    private volatile long mWallpaperZoomRequestId;
     @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
     private float mWallpaperZoomHandoffTarget;
     private static final long WALLPAPER_ZOOM_HANDOFF_DURATION_MS = 700;
@@ -381,7 +379,6 @@ public class BaseDepthControllerImpl<
     /** Forgets the zoom sent to a window that is going away. */
     protected void onWallpaperWindowDetached() {
         cancelWallpaperZoomHandoff();
-        ++mWallpaperZoomRequestId;
         mLastWallpaperZoomToken = null;
         mLastWallpaperZoom = -1f;
     }
@@ -435,13 +432,7 @@ public class BaseDepthControllerImpl<
                 || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
                 || (zoom == 0f && mLastWallpaperZoom != 0f)
                 || (zoom == 1f && mLastWallpaperZoom != 1f)) {
-            final long requestId = ++mWallpaperZoomRequestId;
-            Executors.UI_HELPER_EXECUTOR.execute(() -> {
-                // Only the newest zoom matters.
-                if (requestId == mWallpaperZoomRequestId) {
-                    mWallpaperManager.setWallpaperZoomOut(windowToken, zoom);
-                }
-            });
+            mWallpaperManager.setWallpaperZoomOut(windowToken, zoom);
             mLastWallpaperZoom = zoom;
             mLastWallpaperZoomToken = windowToken;
         }
