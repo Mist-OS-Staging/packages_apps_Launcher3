@@ -272,6 +272,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
             }
 
         @JvmField val ICON_PACK = backedUpItem("pref_icon_pack", "")
+        @JvmField val WORKSPACE_UNLOCK_ANIMATION =
+            backedUpItem("pref_workspace_unlock_animation", true)
         @JvmField val OVERSCROLL_STIFFNESS = backedUpItem("pref_overscroll_stiffness", 200)
         @JvmField val OVERSCROLL_DAMPING_RATIO = backedUpItem("pref_overscroll_damping_ratio", 50)
         @JvmField val OVERSCROLL_MAX_STRETCH = backedUpItem("pref_overscroll_max_stretch", 15)

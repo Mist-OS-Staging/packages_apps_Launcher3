@@ -208,6 +208,7 @@ import com.android.launcher3.util.TouchController;
 import com.android.launcher3.util.WindowBlurState;
 import com.android.launcher3.views.FloatingIconView;
 import com.android.quickstep.BaseContainerInterface;
+import com.android.quickstep.HomeUnlockRevealController;
 import com.android.quickstep.LauncherActivityInterface;
 import com.android.quickstep.OverviewComponentObserver;
 import com.android.quickstep.OverviewComponentObserver.OverviewChangeListener;
@@ -287,6 +288,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     private PredictedContainerInfo mAllAppsPredictions;
     private HotseatPredictionController mHotseatPredictionController;
     private LauncherDepthController mDepthController;
+    private HomeUnlockRevealController mUnlockAnimationController;
     private QuickstepTransitionManager mAppTransitionManager;
 
     private OverviewActionsView<?> mActionsView;
@@ -501,6 +503,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.cancel();
+        }
         super.onConfigurationChanged(newConfig);
         onStateOrResumeChanging(false /* inTransition */);
     }
@@ -693,6 +698,10 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     public void onDestroy() {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.destroy();
+            mUnlockAnimationController = null;
+        }
         if (!LauncherPrefs.SHOW_STATUS_BAR.get(this)) {
             getStateManager().removeStateListener(noStatusBarStateListener);
         }
@@ -724,6 +733,14 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         super.onDestroy();
         if (mViewCapture != null) mViewCapture.close();
         removeBackAnimationCallback(mSplitSelectStateController.getSplitBackHandler());
+    }
+
+    @Override
+    public void onStateSetStart(LauncherState state) {
+        if (mUnlockAnimationController != null && state != NORMAL) {
+            mUnlockAnimationController.cancel();
+        }
+        super.onStateSetStart(state);
     }
 
     @Override
@@ -856,6 +873,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         OverviewComponentObserver.INSTANCE.get(this)
                 .addOverviewChangeListener(mOverviewChangeListener);
         new TraceStateLoggerHelper(this).startTraceStateLogger();
+        mUnlockAnimationController = new HomeUnlockRevealController(this);
     }
 
     @Override
@@ -964,6 +982,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     protected void onPause() {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.cancel();
+        }
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onPause();
         }
@@ -988,6 +1009,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     protected void onStop() {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.cancel();
+        }
         super.onStop();
         TaskbarInteractor ti = mTaskbarInteractor;
         if (ti != null) {
@@ -1552,7 +1576,18 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     @Override
+    public void startBinding() {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.cancel();
+        }
+        super.startBinding();
+    }
+
+    @Override
     public void dispatchDeviceProfileChanged() {
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.cancel();
+        }
         super.dispatchDeviceProfileChanged();
         Trace.instantForTrack(TRACE_TAG_APP, "QuickstepLauncher#DeviceProfileChanged",
                 getDeviceProfile().toSmallString());
