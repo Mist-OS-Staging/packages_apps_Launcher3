@@ -564,6 +564,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SEARCH_MAX_PER_SECTION = backedUpItem("pref_search_max_per_section", 4)
         @JvmField val SEARCH_PHOTOS = backedUpItem("pref_search_photos", false)
         @JvmField val SEARCH_RECENT_SCREENSHOTS = backedUpItem("pref_search_recent_screenshots", false)
+        @JvmField val COS_APP_ANIMATIONS = backedUpItem("pref_cos_app_animations", false)
     }
 }
 

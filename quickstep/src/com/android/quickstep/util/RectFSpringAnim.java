@@ -24,6 +24,7 @@ import android.content.Context;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.SystemClock;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
@@ -37,6 +38,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.util.DynamicResource;
 import com.android.quickstep.SurfaceReleaseCheck;
+import com.android.quickstep.cos.CosAppAnimation;
 import com.android.systemui.plugins.ResourceProvider;
 
 import java.lang.annotation.Retention;
@@ -141,6 +143,11 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     private final float mRectDamping;
     private final boolean mNothing;
     private final boolean mUseIconSpringConfig;
+    private final boolean mCos;
+    private long mCosStartTime;
+    private float mCosDurationScale;
+    private boolean mEnding;
+    private boolean mWindowDetached;
 
     public RectFSpringAnim(SpringConfig config) {
         mStartRect = config.startRect;
@@ -158,6 +165,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mRectDamping = config.rectDamping;
         mNothing = config instanceof NothingSpringConfig;
         mUseIconSpringConfig = config instanceof IconSpringConfig;
+        mCos = config instanceof CosSpringConfig;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
@@ -177,6 +185,28 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
 
     public boolean isRunning() {
         return mAnimsStarted && !isEnded();
+    }
+
+    public boolean isCos() {
+        return mCos;
+    }
+
+    public void detachWindow() {
+        if (mCos) {
+            mWindowDetached = true;
+            setCanRelease(true);
+        }
+    }
+
+    public boolean isWindowDetached() {
+        return mWindowDetached;
+    }
+
+    public float getCosFadeProgress() {
+        if (mCosStartTime == 0) return 0f;
+        if (mCosDurationScale <= 0 || isEnded() || mEnding) return 1f;
+        return CosAppAnimation.iconFade(
+                (SystemClock.uptimeMillis() - mCosStartTime) / mCosDurationScale);
     }
 
     private float getTrackedYFromRect(RectF rect) {
@@ -269,12 +299,20 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 xVelocityPxPerS, sCachedMinVelocityXPxPerS, sCachedMaxVelocityXPxPerS,
                 sCachedFallOffFactor);
         yVelocityPxPerS = adjustVelocity(
-                yVelocityPxPerS, sCachedMinVelocityYPxPerS, sCachedMaxVelocityYPxPerS,
+                yVelocityPxPerS, mCos ? 500 : sCachedMinVelocityYPxPerS,
+                mCos ? 2500 : sCachedMaxVelocityYPxPerS,
                 sCachedFallOffFactor);
 
         float durationScale = mUseIconSpringConfig ? OosAppCloseAnimation.DURATION_SCALE : 1f;
         xVelocityPxPerS /= durationScale;
         yVelocityPxPerS /= durationScale;
+
+        if (mCos) {
+            if ((endX - startX) * xVelocityPxPerS < 0) xVelocityPxPerS *= 0.25f;
+            if ((endY - startY) * yVelocityPxPerS < 0) yVelocityPxPerS *= 0.25f;
+            mCosStartTime = SystemClock.uptimeMillis();
+            mCosDurationScale = ValueAnimator.getDurationScale();
+        }
 
         mRectXSpring =
                 new SpringAnimation(this, RECT_CENTER_X)
@@ -303,8 +341,10 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                                 new SpringForce(1f)
                                         .setStiffness(mRectStiffness)
                                         .setDampingRatio(mRectDamping))
-                        .setStartVelocity(velocityPxPerMs.y * minVisibleChange / durationScale)
-                        .setMaxValue(1f)
+                        .setStartVelocity(mCos ? Utilities.boundToRange(
+                                -velocityPxPerMs.y * 1000 / Math.max(1f, mStartRect.height()), 0f, 8f)
+                                : velocityPxPerMs.y * minVisibleChange / durationScale)
+                        .setMaxValue(mCos ? 1.25f : 1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {
                             mRectScaleAnimEnded = true;
@@ -321,12 +361,13 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         for (Animator.AnimatorListener animatorListener : mAnimatorListeners) {
             animatorListener.onAnimationStart(null);
         }
-        if (mNothing && !ValueAnimator.areAnimatorsEnabled()) {
+        if ((mNothing || mCos) && !ValueAnimator.areAnimatorsEnabled()) {
             end();
         }
     }
 
     public void end() {
+        mEnding = true;
         if (mAnimsStarted) {
             if (mRectXSpring.canSkipToEnd()) {
                 mRectXSpring.skipToEnd();
@@ -338,7 +379,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 mRectScaleAnim.skipToEnd();
             }
             mCurrentScaleProgress = mRectScaleAnim.getSpring().getFinalPosition();
-            if (mNothing || mUseIconSpringConfig) {
+            if (mNothing || mUseIconSpringConfig || mCos) {
                 // skipToEnd() only lands on the next frame, snap to the target right away.
                 mCurrentCenterX = mTargetRect.centerX();
                 mCurrentY = getTrackedYFromRect(mTargetRect);
@@ -379,6 +420,13 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                             mStartRect.height(), mTargetRect.width(), mTargetRect.height())
                     : Utilities.mapRange(sizeProgress, mStartRect.height(),
                             mTargetRect.height());
+            if (mCos && mStartRect.width() > 0 && mTargetRect.width() > 0) {
+                currentWidth = Math.max(mTargetRect.width() * 0.95f, currentWidth);
+                currentHeight = currentWidth * Utilities.mapRange(
+                        Utilities.boundToRange(mCurrentScaleProgress, 0f, 1f),
+                        mStartRect.height() / mStartRect.width(),
+                        mTargetRect.height() / mTargetRect.width());
+            }
             float halfWidth = currentWidth / 2;
             switch (mTracking) {
                 case TRACKING_TOP:
@@ -401,7 +449,9 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                     break;
             }
             for (OnUpdateListener onUpdateListener : mOnUpdateListeners) {
-                onUpdateListener.onUpdate(mCurrentRect, mCurrentScaleProgress);
+                onUpdateListener.onUpdate(mCurrentRect, mCos
+                        ? Utilities.boundToRange(mCurrentScaleProgress, 0f, 1f)
+                        : mCurrentScaleProgress);
             }
         }
     }
@@ -536,6 +586,23 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 }
             }
             return tracking;
+        }
+    }
+
+    public static final class CosSpringConfig extends DefaultSpringConfig {
+        public CosSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect);
+            tracking = TRACKING_CENTER;
+            stiffnessX = 330f;
+            stiffnessY = 250f;
+            rectStiffness = 330f;
+            dampingX = 1f;
+            dampingY = CosAppAnimation.bounceDamping(
+                    6f * context.getResources().getDisplayMetrics().density,
+                    Math.abs(targetRect.centerY() - startRect.centerY()));
+            rectDamping = CosAppAnimation.bounceDamping(
+                    0.05f * targetRect.width(), startRect.width() - targetRect.width());
         }
     }
 

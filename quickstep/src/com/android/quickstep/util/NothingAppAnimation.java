@@ -51,6 +51,8 @@ public final class NothingAppAnimation {
      * transitions with the fluid curves instead.
      */
     public static boolean isEnabled(Context context) {
+        // The ColorOS style replaces these transitions when the user turns it on.
+        if (com.android.quickstep.cos.CosAppAnimation.isEnabled(context)) return false;
         return !MistifyFluidMotionHelper.isFluidAnimationEnabled(context);
     }
 

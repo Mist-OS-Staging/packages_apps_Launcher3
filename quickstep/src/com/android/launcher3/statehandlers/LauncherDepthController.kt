@@ -33,6 +33,7 @@ class LauncherDepthController(
 ) : DepthController<LauncherState, QuickstepLauncher>(launcher, blurState) {
 
     private var workspaceBlurActive = false
+    private var appAnimationBlur = -1f
 
     init {
         launcher.stateManager.addStateListener(
@@ -70,9 +71,28 @@ class LauncherDepthController(
         blurWorkspaceDepthTargets()
     }
 
+    /** Blur owned by a running app transition; a negative radius hands it back to the state. */
+    fun setAppAnimationBlur(radius: Float) {
+        appAnimationBlur = radius
+        if (radius < 0f) launcher.workspace.setRenderEffect(null)
+        blurWorkspaceDepthTargets()
+    }
+
     /** Returns `true` if the workspace should be blurred. This return value is only for tests. */
     @VisibleForTesting
     fun blurWorkspaceDepthTargets(): Boolean {
+        if (appAnimationBlur >= 0f) {
+            val effect =
+                if (mCrossWindowBlursEnabled && appAnimationBlur > 0f)
+                    RenderEffect.createBlurEffect(
+                        appAnimationBlur,
+                        appAnimationBlur,
+                        Shader.TileMode.CLAMP,
+                    )
+                else null
+            launcher.workspace.setRenderEffect(effect)
+            return effect != null
+        }
         if (Flags.allAppsSurface()) {
             // AllApps is in a separate layer, so we use background blur and don't blur views.
             return false

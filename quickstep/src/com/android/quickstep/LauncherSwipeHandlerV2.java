@@ -57,6 +57,8 @@ import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.MistBarAnimation;
 import com.android.quickstep.util.OosAppCloseAnimation;
+import com.android.quickstep.cos.CosAppAnimation;
+import com.android.quickstep.cos.CosWorkspaceRevealAnim;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.TaskViewSimulator;
@@ -256,6 +258,7 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 super.setAnimation(anim);
                 mSiblingAnimation = anim;
                 mSiblingAnimation.addAnimatorListener(floatingIconView);
+                floatingIconView.setAllowParallelAnimation(anim.isCos());
                 floatingIconView.setOnTargetChangeListener(
                         mSiblingAnimation::onTargetPositionChanged);
                 floatingIconView.setFastFinishRunnable(mSiblingAnimation::end);
@@ -276,7 +279,17 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             }
 
             @Override
+            public boolean shouldUseCosCloseAnimation() {
+                return isAnimatingIntoIcon() && !isTargetTranslucent
+                        && targetTaskView == null && !mIsSwipeForSplit && !mIsSwipingPipToHome
+                        && mRemoteTargetHandles.length == 1;
+            }
+
+            @Override
             protected float getWindowAlpha(float progress) {
+                if (mSiblingAnimation != null && mSiblingAnimation.isCos()) {
+                    return 1f - mSiblingAnimation.getCosFadeProgress();
+                }
                 if (isNothingAnimation()) {
                     return NothingAppAnimation.getWindowAlpha(progress, false /* opening */);
                 }
@@ -297,10 +310,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 // fully opaque below the fading window.
                 boolean nothing = isNothingAnimation();
                 boolean useIconCloseAnimation = shouldUseIconCloseAnimation();
-                float iconAlpha = nothing ? 1f
+                boolean cos = mSiblingAnimation != null && mSiblingAnimation.isCos();
+                float iconAlpha = cos ? mSiblingAnimation.getCosFadeProgress() : nothing ? 1f
                         : useIconCloseAnimation ? OosAppCloseAnimation.getIconAlpha(progress)
                         : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
-                float shapeProgressStart = nothing ? NothingAppAnimation.SHAPE_PROGRESS_START
+                float shapeProgressStart = cos ? 0f : nothing ? NothingAppAnimation.SHAPE_PROGRESS_START
                         : useIconCloseAnimation ? OosAppCloseAnimation.SHAPE_PROGRESS_START
                         : windowAlphaThreshold;
                 floatingIconView.update(iconAlpha, currentRect, progress, shapeProgressStart,
@@ -525,6 +539,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
         @Override
         protected void playScalingRevealAnimation() {
             if (mContainer != null) {
+                if (CosAppAnimation.isEnabled(mContainer)) {
+                    new CosWorkspaceRevealAnim(mContainer, mSiblingAnimation,
+                            getWindowTargetRect(), true, true).start();
+                    return;
+                }
                 new ScalingWorkspaceRevealAnim(mContainer, mSiblingAnimation,
                         getWindowTargetRect(), true /* playAlphaReveal */,
                         true /* playBlur */).start();
@@ -569,6 +588,10 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
          */
         protected void playScalingRevealAnimation() {
             if (mContainer != null) {
+                if (CosAppAnimation.isEnabled(mContainer)) {
+                    new CosWorkspaceRevealAnim(mContainer, null, null, true, true).start();
+                    return;
+                }
                 new ScalingWorkspaceRevealAnim(
                         mContainer, null /* siblingAnimation */, null /* windowTargetRect */,
                         true /* playAlphaReveal */, true /* playBlur */).start();

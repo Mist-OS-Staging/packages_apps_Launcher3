@@ -29,6 +29,8 @@ import android.os.Trace;
 import android.util.FloatProperty;
 import android.util.Log;
 import android.view.SurfaceControl;
+import android.view.View;
+import android.view.animation.Interpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +39,8 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.LauncherState;
+import com.android.launcher3.Launcher;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.statehandlers.BaseDepthController;
@@ -95,6 +99,11 @@ public class BaseDepthControllerImpl<
     protected int mMaxBlurRadius;
     protected final WallpaperManager mWallpaperManager;
     protected boolean mCrossWindowBlursEnabled;
+
+    /** Set while a ColorOS style app transition drives the wallpaper on its own. */
+    private float mAppWallpaperDepth = Float.NaN;
+    @Nullable private ValueAnimator mAppWallpaperAnimator;
+    private final boolean mCosWallpaperMotion;
 
     /**
      * Ratio from 0 to 1, where 0 is fully zoomed out, and 1 is zoomed in.
@@ -165,6 +174,8 @@ public class BaseDepthControllerImpl<
 
     public BaseDepthControllerImpl(CONTAINER container, ListenableRef<Boolean> blurState) {
         mContainer = container;
+        mCosWallpaperMotion = container instanceof Launcher
+                && LauncherPrefs.COS_APP_ANIMATIONS.get(container);
         mCrossWindowBlursEnabled = blurState.getValue();
         mMaxBlurRadius = getMaxBlurRadius(container);
         mWallpaperManager = container.getSystemService(WallpaperManager.class);
@@ -274,6 +285,40 @@ public class BaseDepthControllerImpl<
         return mCrossWindowBlursEnabled && !hasOpaqueBg && !mPauseBlurs;
     }
 
+    public Animator animateAppWallpaperDepth(float from, float to, long duration,
+            Interpolator interpolator) {
+        float startDepth = Float.isNaN(mAppWallpaperDepth) ? from : mAppWallpaperDepth;
+        ValueAnimator animator = ValueAnimator.ofFloat(startDepth, to);
+        animator.setDuration(duration);
+        animator.setInterpolator(interpolator);
+        animator.addUpdateListener(value -> {
+            if (mAppWallpaperAnimator != animator) return;
+            mAppWallpaperDepth = (Float) value.getAnimatedValue();
+            applyWallpaperZoom(false);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationStart(Animator animation) {
+                if (mAppWallpaperAnimator != null && mAppWallpaperAnimator != animator) {
+                    mAppWallpaperAnimator.cancel();
+                }
+                mAppWallpaperAnimator = animator;
+                mAppWallpaperDepth = startDepth;
+                applyWallpaperZoom(false);
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mAppWallpaperAnimator == animation) {
+                    mAppWallpaperAnimator = null;
+                    mAppWallpaperDepth = Float.NaN;
+                    applyWallpaperZoom(false);
+                }
+            }
+        });
+        return animator;
+    }
+
     protected void onInvalidSurface() { }
 
     protected void applyDepthAndBlur() {
@@ -378,6 +423,7 @@ public class BaseDepthControllerImpl<
 
     /** Forgets the zoom sent to a window that is going away. */
     protected void onWallpaperWindowDetached() {
+        if (mAppWallpaperAnimator != null) mAppWallpaperAnimator.cancel();
         cancelWallpaperZoomHandoff();
         mLastWallpaperZoomToken = null;
         mLastWallpaperZoom = -1f;
@@ -408,7 +454,11 @@ public class BaseDepthControllerImpl<
         if (!LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer)) {
             return 1f;
         }
-        float wallpaperZoom = mDepth;
+        float wallpaperZoom = Float.isNaN(mAppWallpaperDepth) ? mDepth : mAppWallpaperDepth;
+        if (mCosWallpaperMotion) {
+            wallpaperZoom = Utilities.boundToRange(wallpaperZoom / Math.max(0.01f,
+                    LauncherState.BACKGROUND_APP.getDepth((Launcher) mContainer)), 0f, 1f);
+        }
         if (Flags.enableExpressiveFolderExpansion()) {
             wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
         }
@@ -428,6 +478,7 @@ public class BaseDepthControllerImpl<
             return;
         }
         if (force
+                || (!Float.isNaN(mAppWallpaperDepth) && mLastWallpaperZoom != zoom)
                 || windowToken != mLastWallpaperZoomToken
                 || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
                 || (zoom == 0f && mLastWallpaperZoom != 0f)
