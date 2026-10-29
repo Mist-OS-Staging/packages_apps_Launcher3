@@ -86,6 +86,9 @@ constructor(
         windowCornerRadius = radius
     }
 
+    /** Whether to crop the closing window to its centre, so it can morph into any target shape. */
+    protected open fun isWidget(): Boolean = false
+
     open fun getCornerRadius(progress: Float): Float =
         Utilities.mapRange(progress, startRadius, endRadius)
 
@@ -113,7 +116,17 @@ constructor(
                 val scale: Float
 
                 // We need to infer the crop (we crop the window to match the currentRectF).
-                if (windowStartBounds.height() > windowStartBounds.width()) {
+                if (isWidget()) {
+                    val width = windowOriginalBounds.width()
+                    val height = windowOriginalBounds.height()
+                    scale =
+                        (if (height > width) currentAnimTargetRectF.width() / width
+                            else currentAnimTargetRectF.height() / height)
+                            .coerceAtMost(1f)
+                    val insetX = (width - currentAnimTargetRectF.width() / scale) / 2f
+                    val insetY = (height - currentAnimTargetRectF.height() / scale) / 2f
+                    tmpRectF.set(insetX, insetY, width - insetX, height - insetY)
+                } else if (windowStartBounds.height() > windowStartBounds.width()) {
                     scale =
                         (currentAnimTargetRectF.width() / windowOriginalBounds.width())
                             .coerceAtMost(1f)
@@ -130,7 +143,10 @@ constructor(
 
                 // Match size and position of currentRect.
                 matrix.setScale(scale, scale)
-                matrix.postTranslate(currentAnimTargetRectF.left, currentAnimTargetRectF.top)
+                matrix.postTranslate(
+                    currentAnimTargetRectF.left - tmpRectF.left * scale,
+                    currentAnimTargetRectF.top - tmpRectF.top * scale,
+                )
 
                 tmpRectF.round(tmpRect)
                 builder

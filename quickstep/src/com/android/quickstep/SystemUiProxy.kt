@@ -432,6 +432,13 @@ constructor(
         }
     }
 
+    fun getMistBarTarget(packageName: String, userId: Int, displayId: Int, rotation: Int): Rect? =
+        try {
+            systemUiProxy?.getMistBarTarget(packageName, userId, displayId, rotation)
+        } catch (e: RemoteException) {
+            null
+        }
+
     fun onStatusBarTrackpadEvent(event: MotionEvent) =
         executeWithErrorLog({ "Failed call onStatusBarTrackpadEvent with arg: $event" }) {
             systemUiProxy?.onStatusBarTrackpadEvent(event)

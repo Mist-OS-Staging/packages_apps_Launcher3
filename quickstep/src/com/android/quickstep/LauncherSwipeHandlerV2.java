@@ -53,6 +53,7 @@ import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.AnimationBoost;
 import com.android.quickstep.util.NothingAppAnimation;
+import com.android.quickstep.util.MistBarAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.TaskViewSimulator;
@@ -61,6 +62,7 @@ import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.TaskView;
 import com.android.systemui.shared.recents.model.Task;
 import com.android.systemui.shared.system.InputConsumerController;
+import com.android.systemui.shared.system.QuickStepContract;
 import com.android.wm.shell.shared.compat.AnimatedSurfaceUtils;
 
 import java.util.Collections;
@@ -134,6 +136,35 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         .isInDesktopModeAndNotInOverview(mContainer.getDisplayId());
 
         mContainer.getRootView().setForceHideBackArrow(true);
+
+        RectF islandTarget = !mHandOffAnimationToHome && !appCanEnterPip && !mIsSwipeForSplit
+                && !mIsSwipingPipToHome && targetTaskView == null
+                && mRemoteTargetHandles.length == 1
+                ? MistBarAnimation.getTarget(mContainer, runningTaskTarget) : null;
+        if (islandTarget != null) {
+            return new LauncherHomeAnimationFactory() {
+                @Override
+                public RectF getWindowTargetRect() {
+                    return islandTarget;
+                }
+
+                @Override
+                public boolean isWidget() {
+                    return true;
+                }
+
+                @Override
+                protected float getWindowCornerRadius(float progress) {
+                    float startRadius = QuickStepContract.getWindowCornerRadius(mContainer);
+                    return startRadius + progress * (islandTarget.height() / 2f - startRadius);
+                }
+
+                @Override
+                protected float getWindowAlpha(float progress) {
+                    return MistBarAnimation.getWindowAlpha(progress);
+                }
+            };
+        }
 
         if (mHandOffAnimationToHome || !canUseWorkspaceView || appCanEnterPip || mIsSwipeForSplit) {
             return new LauncherHomeAnimationFactory() {
