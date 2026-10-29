@@ -85,6 +85,11 @@ public class InfoBottomSheet extends AbstractSlideInView<Launcher> implements In
     }
 
     @Override
+    protected boolean shouldBlurContentBackground() {
+        return true;
+    }
+
+    @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
         mContent = findViewById(R.id.app_info_bottom_sheet);

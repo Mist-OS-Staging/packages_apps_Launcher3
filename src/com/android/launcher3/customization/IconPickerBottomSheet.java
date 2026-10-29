@@ -90,6 +90,11 @@ public class IconPickerBottomSheet extends AbstractSlideInView<Launcher> {
     }
 
     @Override
+    protected boolean shouldBlurContentBackground() {
+        return true;
+    }
+
+    @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
         mContent = findViewById(R.id.icon_picker_content);
