@@ -63,6 +63,9 @@ class AnimatorBackState @JvmOverloads constructor(
     }
 
     override fun applyToAnimationResult(result: AnimationResult, c: Context) {
+        if (!registerStateAnimation && springAnim?.isCos == true) {
+            anim?.addListener(forEndCallback(Runnable { springAnim.detachWindow() }))
+        }
         if (springAnim?.isNothing == true) {
             // The Nothing window spring can outlive the content animation, keep the transition
             // alive until the window has landed.

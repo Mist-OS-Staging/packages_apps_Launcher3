@@ -26,7 +26,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Class that holds all the variables for the app open animation. */
-class AnimOpenProperties(
+class AnimOpenProperties
+@JvmOverloads
+constructor(
     r: Resources,
     windowTargetBounds: Rect,
     launcherIconBounds: RectF,
@@ -35,6 +37,7 @@ class AnimOpenProperties(
     dragLayerTop: Int,
     hasSplashScreen: Boolean,
     hasDifferentAppIcon: Boolean,
+    initialIconScale: Float = Float.NaN,
 ) {
     @JvmField val cropCenterXStart: Int = windowTargetBounds.centerX()
 
@@ -64,7 +67,9 @@ class AnimOpenProperties(
 
     @JvmField
     val initialAppIconScale: Float =
-        if (view.parent !is DeepShortcutView) {
+        if (!initialIconScale.isNaN()) {
+            initialIconScale
+        } else if (view.parent !is DeepShortcutView) {
             (view as? BubbleTextView)?.icon?.getAnimatedScale() ?: 1f
         } else 1f
 
