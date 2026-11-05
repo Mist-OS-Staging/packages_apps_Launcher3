@@ -61,9 +61,9 @@
     <string name="scroll_shape_title">Scroll</string>
     <string name="stretched_shape_title">Stretched</string>
     <string name="drawer_list_title">Default list view</string>
-    <string name="drawer_list_summary">Show apps in default list view instead of categorized folders</string>
+    <string name="drawer_list_summary">Choose the default app list or an app library with category folders and favorite apps</string>
     <string name="feed_default">Default</string>
-    <string name="caddy_beta">Caddy (Beta)</string>
+    <string name="caddy_beta">App library</string>
 
     <!-- Atmosphere Effects -->
     <string name="atmosphere_effects_title">Atmosphere Effects</string>
