@@ -19,7 +19,6 @@ package com.android.launcher3.popup
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.os.Process
 import android.util.Log
@@ -148,16 +147,8 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
             category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
         ) { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
             AbstractFloatingView.closeAllOpenViews(activityContext)
-            val packageName = activeWidget(itemInfo, view)?.targetComponent?.packageName
-            if (packageName != null) {
-                view.context.startActivity(
-                    Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", packageName, null),
-                        )
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
+            val widget = activeWidget(itemInfo, view) ?: return@PopupData
+            SystemShortcut.APP_INFO.getShortcut(activityContext, widget, view)?.onClick(view)
         }
 
     // Popup data for settings of the widget showing in a stack.
@@ -187,7 +178,8 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
             category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
         ) { activityContext: ActivityContext, _: ItemInfo, view: View ->
             AbstractFloatingView.closeAllOpenViews(activityContext)
-            (view as? WidgetStackView)?.removeCurrentWidget(true)
+            val stackView = view as? WidgetStackView ?: return@PopupData
+            stackView.getActiveWidgetInfo()?.let { stackView.removeWidget(it, true) }
         }
 
     private fun activeWidget(itemInfo: ItemInfo, view: View): LauncherAppWidgetInfo? =

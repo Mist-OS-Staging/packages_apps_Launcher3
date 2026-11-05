@@ -30,6 +30,7 @@ import android.util.Log
 import android.util.LongSparseArray
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE
@@ -37,6 +38,7 @@ import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
 import com.android.launcher3.LauncherSettings.Favorites.TABLE_NAME
 import com.android.launcher3.LauncherSettings.Favorites._ID
+import com.android.launcher3.WorkspaceLayoutManager
 import com.android.launcher3.automation.AutomationRepository
 import com.android.launcher3.backuprestore.LauncherRestoreEventLogger.RestoreError
 import com.android.launcher3.folder.Folder
@@ -65,6 +67,8 @@ import com.android.launcher3.shortcuts.ShortcutKey
 import com.android.launcher3.shortcuts.ShortcutRequest
 import com.android.launcher3.util.ApiWrapper
 import com.android.launcher3.util.ApplicationInfoWrapper
+import com.android.launcher3.util.ContentWriter
+import com.android.launcher3.util.IntSet
 import com.android.launcher3.util.IntSparseArrayMap
 import com.android.launcher3.util.PackageManagerHelper
 import com.android.launcher3.util.PackageUserKey
@@ -507,24 +511,17 @@ class WorkspaceItemProcessor(
     }
 
     private fun processWidgetStack() {
-        var collection = c.findOrMakeCollection(c.id, Favorites.ITEM_TYPE_APPWIDGET, loadedItems)
-        if (collection is FolderInfo) {
-            val newStack = WidgetStackInfo()
-            collection.getContents().forEach(newStack::add)
-            collection = newStack
-        }
-        if (collection is WidgetStackInfo && collection.getWidgets().isEmpty()) {
-            c.markDeleted("processWidgetStack: Empty widget stack", RestoreError.WIDGET_REMOVED)
+        if (c.container != Favorites.CONTAINER_DESKTOP) {
+            c.markDeleted("Widget stack is not on the workspace", RestoreError.WIDGET_REMOVED)
             return
         }
+        val collection = WidgetStackInfo()
         c.applyCommonProperties(collection)
         collection.spanX = c.spanX.coerceAtLeast(1)
         collection.spanY = c.spanY.coerceAtLeast(1)
         collection.minSpanX = collection.spanX
         collection.minSpanY = collection.spanY
-        if (collection is WidgetStackInfo) {
-            collection.currentIndex = c.options
-        }
+        collection.currentIndex = c.options
         c.markRestored()
         c.checkAndAddItem(collection, loadedItems, memoryLogger)
     }
@@ -552,6 +549,7 @@ class WorkspaceItemProcessor(
         c.applyCommonProperties(appWidgetInfo)
         appWidgetInfo.spanX = c.spanX
         appWidgetInfo.spanY = c.spanY
+        appWidgetInfo.rank = c.rank
         appWidgetInfo.options = c.options
         appWidgetInfo.user = c.user
         appWidgetInfo.sourceContainer = c.appWidgetSource
@@ -566,7 +564,7 @@ class WorkspaceItemProcessor(
             )
             return
         }
-        if (!c.isOnWorkspaceOrHotseat && c.container <= 0) {
+        if (!c.isOnWorkspaceOrHotseat && c.container < 0) {
             c.markDeleted(
                 "processWidget: invalid Widget container != CONTAINER_DESKTOP nor CONTAINER_HOTSEAT." +
                     " id=${c.id}," +
@@ -751,6 +749,63 @@ class WorkspaceItemProcessor(
         }
     }
 
+    private fun processWidgetStackItems(modelDbController: ModelDbController) {
+        val desktopItems =
+            ArrayList(loadedItems.filter { it.container == Favorites.CONTAINER_DESKTOP })
+        val excludedScreens = IntSet()
+        if (LauncherPrefs.SHOW_QUICKSPACE.get(context)) {
+            desktopItems.add(
+                WorkspaceItemInfo().apply {
+                    container = Favorites.CONTAINER_DESKTOP
+                    screenId = WorkspaceLayoutManager.FIRST_SCREEN_ID
+                    spanX = idp.numSearchContainerColumns
+                    spanY = 1
+                }
+            )
+        }
+        loadedItems.filterIsInstance<LauncherAppWidgetInfo>()
+            .filter { it.container >= 0 }
+            .sortedWith(compareBy({ it.rank }, { it.id }))
+            .forEach { widget ->
+                val stack = loadedItems[widget.container] as? WidgetStackInfo
+                if (stack != null && stack.canAdd(widget)) {
+                    stack.add(widget)
+                } else {
+                    if (widget.spanX > idp.numColumns || widget.spanY > idp.numRows) {
+                        FileLog.d(TAG, "Widget ${widget.id} no longer fits the workspace grid")
+                        modelDbController.delete(
+                            "${Favorites._ID} = ?", arrayOf(widget.id.toString()))
+                        loadedItems.remove(widget.id)
+                        return@forEach
+                    }
+                    val position =
+                        workspaceItemSpaceFinder.findSpaceForItem(
+                            desktopItems, widget.spanX, widget.spanY, excludedScreens)
+                    widget.container = Favorites.CONTAINER_DESKTOP
+                    widget.screenId = position.screenId
+                    widget.cellX = position.cellX
+                    widget.cellY = position.cellY
+                    widget.rank = 0
+                    val writer = ContentWriter(context)
+                    widget.onAddToDatabase(writer)
+                    modelDbController.update(
+                        writer.getValues(context),
+                        "${Favorites._ID} = ?",
+                        arrayOf(widget.id.toString()),
+                    )
+                    desktopItems.add(widget)
+                }
+            }
+        loadedItems.filterIsInstance<WidgetStackInfo>().forEach { stack ->
+            if (stack.getWidgets().isEmpty()) {
+                modelDbController.delete("${Favorites._ID} = ?", arrayOf(stack.id.toString()))
+                loadedItems.remove(stack.id)
+            } else {
+                stack.currentIndex = stack.currentIndex
+            }
+        }
+    }
+
     /**
      * Applies any queued update data update tasks and data sanity checks and returns the final set
      * of workspace data. This includes:
@@ -768,6 +823,7 @@ class WorkspaceItemProcessor(
         // Remove dead items
         val itemsDeleted = c.commitDeleted()
 
+        processWidgetStackItems(modelDbController)
         processFolderItems()
         // After all items have been processed and added to the BgDataModel, this method
         // requests high-res icons for the items that are part of an app pair.
