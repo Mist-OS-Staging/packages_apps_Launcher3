@@ -19,6 +19,8 @@ package com.android.launcher3.popup
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Process
 import android.util.Log
 import android.view.View
@@ -27,7 +29,9 @@ import com.android.launcher3.AbstractFloatingViewHelper
 import com.android.launcher3.DropTargetHandler
 import com.android.launcher3.Flags.enableHomeScreenFilesCopyPaste
 import com.android.launcher3.Flags.enableHomeScreenFilesRenaming
+import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherConstants
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
@@ -45,6 +49,7 @@ import com.android.launcher3.homescreenfiles.homeScreenFile
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.popup.SystemShortcut.BubbleActivityStarter
 import com.android.launcher3.popup.SystemShortcut.TaskbarBubbleActivityStarter
@@ -55,6 +60,7 @@ import com.android.launcher3.util.PendingRequestArgs
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.Snackbar
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import com.android.launcher3.widget.WidgetStackView
 import com.android.wm.shell.shared.bubbles.logging.EntryPoint
 import javax.inject.Inject
 
@@ -117,12 +123,98 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
             }
         }
 
+    // Popup data for stacking another widget on a widget or a widget stack.
+    private val createStackPopupData = stackPopupData(R.string.create_widget_stack)
+    private val addToStackPopupData = stackPopupData(R.string.add_widget_to_stack)
+
+    private fun stackPopupData(labelResId: Int) =
+        PopupData(
+            iconResId = R.drawable.ic_plus,
+            labelResId = labelResId,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        ) { activityContext: ActivityContext, itemInfo: ItemInfo, _: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            (activityContext as? Launcher)?.startWidgetStackPicker(
+                itemInfo as? LauncherAppWidgetInfo,
+                itemInfo as? WidgetStackInfo,
+            )
+        }
+
+    // Popup data for app info of the widget on screen.
+    private val widgetAppInfoPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_info_no_shadow,
+            labelResId = R.string.app_info_drop_target_label,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        ) { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            val packageName = activeWidget(itemInfo, view)?.targetComponent?.packageName
+            if (packageName != null) {
+                view.context.startActivity(
+                    Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null),
+                        )
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+
+    // Popup data for settings of the widget showing in a stack.
+    private val stackedWidgetSettingsPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_setting,
+            labelResId = R.string.widget_settings,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        ) { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            val widget = activeWidget(itemInfo, view) ?: return@PopupData
+            activityContext.setWaitingForResult(
+                PendingRequestArgs.forWidgetInfo(widget.appWidgetId, null, widget)
+            )
+            activityContext.appWidgetHolder?.startConfigActivity(
+                ActivityContext.lookupContext(view.context),
+                widget.appWidgetId,
+                LauncherConstants.ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET,
+            )
+        }
+
+    // Removing from a stack only removes the widget on screen.
+    private val removeStackedWidgetPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_remove_no_shadow,
+            labelResId = R.string.remove_system_shortcut_label,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        ) { activityContext: ActivityContext, _: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            (view as? WidgetStackView)?.removeCurrentWidget(true)
+        }
+
+    private fun activeWidget(itemInfo: ItemInfo, view: View): LauncherAppWidgetInfo? =
+        if (view is WidgetStackView) view.getActiveWidgetInfo()
+        else itemInfo as? LauncherAppWidgetInfo
+
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
-        return if (itemInfo.itemType != ITEM_TYPE_APPWIDGET) null
-        else if (itemInfo is LauncherAppWidgetInfo && itemInfo.isReconfigurable) {
-            listOf(PopupDataSource.removePopupData, widgetSettingsPopupData)
-        } else {
-            listOf(PopupDataSource.removePopupData)
+        if (itemInfo is WidgetStackInfo) {
+            return buildList {
+                if (itemInfo.getContents().size < WidgetStackInfo.MAX_STACK_SIZE) {
+                    add(addToStackPopupData)
+                }
+                if (itemInfo.getActiveWidget()?.isReconfigurable == true) {
+                    add(stackedWidgetSettingsPopupData)
+                }
+                add(widgetAppInfoPopupData)
+                add(removeStackedWidgetPopupData)
+            }
+        }
+        if (itemInfo.itemType != ITEM_TYPE_APPWIDGET || itemInfo !is LauncherAppWidgetInfo) {
+            return null
+        }
+        return buildList {
+            if (itemInfo.container == CONTAINER_DESKTOP) add(createStackPopupData)
+            add(PopupDataSource.removePopupData)
+            if (itemInfo.isReconfigurable) add(widgetSettingsPopupData)
+            add(widgetAppInfoPopupData)
         }
     }
 }

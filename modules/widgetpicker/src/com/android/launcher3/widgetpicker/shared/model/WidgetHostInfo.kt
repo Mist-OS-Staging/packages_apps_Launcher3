@@ -70,6 +70,9 @@ sealed class HostConstraint {
 
     /** Indicates that the host doesn't support shortcuts. */
     data object NoShortcutsConstraint : HostConstraint()
+
+    /** Only widgets of exactly this size, e.g. to add to a widget stack. */
+    data class HostSpanConstraint(val spanX: Int, val spanY: Int) : HostConstraint()
 }
 
 /** Describes how the bottom sheet is closed. */

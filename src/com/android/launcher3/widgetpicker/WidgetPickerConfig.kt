@@ -50,6 +50,8 @@ data class WidgetPickerConfig(
     val enableSwipeUpToDismiss: Boolean = false,
     val isDesktopFormFactor: Boolean = false,
     val enableCursorDrivenWorkflows: Boolean = false,
+    val requiredSpanX: Int = 0,
+    val requiredSpanY: Int = 0,
 ) {
     /**
      * Indicates if the intent request is for picking home screen widgets. If false, implies its for
@@ -67,5 +69,15 @@ data class WidgetPickerConfig(
         const val EXTRA_IS_PENDING_WIDGET_DRAG = "is_pending_widget_drag"
 
         const val HOMESCREEN_WIDGETS_UI_SURFACE = "widgets"
+
+        /** Picking a widget to add to a widget stack; the choice is returned as a result. */
+        const val WIDGET_STACK_UI_SURFACE = "widget_stack"
+
+        /** String extra naming the surface that hosts the widgets. */
+        const val EXTRA_UI_SURFACE = "ui_surface"
+
+        /** Int extras limiting the picker to widgets of exactly this size. */
+        const val EXTRA_REQUIRED_SPAN_X = "required_span_x"
+        const val EXTRA_REQUIRED_SPAN_Y = "required_span_y"
     }
 }

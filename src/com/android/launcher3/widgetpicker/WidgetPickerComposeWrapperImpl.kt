@@ -478,6 +478,9 @@ constructor(
             if (!isForHomeScreen) {
                 add(HostConstraint.NoShortcutsConstraint)
             }
+            if (requiredSpanX > 0 && requiredSpanY > 0) {
+                add(HostConstraint.HostSpanConstraint(requiredSpanX, requiredSpanY))
+            }
             if (categoryInclusionFilter != 0 || categoryExclusionFilter != 0) {
                 add(
                     HostConstraint.HostCategoryConstraint(

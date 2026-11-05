@@ -30,11 +30,13 @@ import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_WIDGET_TRANSIT
 import static com.android.launcher3.LauncherAnimUtils.SPRING_LOADED_EXIT_DELAY;
 import static com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_BIND_APPWIDGET;
+import static com.android.launcher3.anim.AnimatorListeners.forSuccessCallback;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_BIND_PENDING_APPWIDGET;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_CREATE_APPWIDGET;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_CREATE_SHORTCUT;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_HOME_ROLE;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_PICK_APPWIDGET;
+import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_PICK_STACK_WIDGET;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_CURRENT_SCREEN_IDS;
@@ -115,8 +117,10 @@ import android.animation.ValueAnimator;
 import android.annotation.TargetApi;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentCallbacks2;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
@@ -204,6 +208,7 @@ import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
+import com.android.launcher3.model.data.WidgetStackInfo;
 import com.android.launcher3.model.data.PredictedContainerInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pm.PinRequestHelper;
@@ -260,9 +265,11 @@ import com.android.launcher3.widget.PendingAddWidgetInfo;
 import com.android.launcher3.widget.PendingAppWidgetHostView;
 import com.android.launcher3.widget.WidgetAddFlowHandler;
 import com.android.launcher3.widget.WidgetManagerHelper;
+import com.android.launcher3.widget.WidgetStackView;
 import com.android.launcher3.widget.WidgetVisibilityTracker;
 import com.android.launcher3.widget.custom.CustomWidgetManager;
 import com.android.launcher3.widget.picker.model.WidgetPickerDataProvider;
+import com.android.launcher3.widgetpicker.WidgetPickerConfig;
 import com.android.launcher3.widget.util.WidgetSizeHandler;
 import com.android.systemui.plugins.shared.LauncherOverlayManager;
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlayTouchProxy;
@@ -899,6 +906,10 @@ public class Launcher extends StatefulActivity<LauncherState>
     public void onActivityResult(
             final int requestCode, final int resultCode, final Intent data) {
         mPendingActivityRequestCode = -1;
+        if (requestCode == REQUEST_PICK_STACK_WIDGET) {
+            onStackWidgetPicked(resultCode, data);
+            return;
+        }
         handleActivityResult(requestCode, resultCode, data);
     }
 
@@ -1420,11 +1431,20 @@ public class Launcher extends StatefulActivity<LauncherState>
         hostView.setVisibility(View.VISIBLE);
         mItemInflater.prepareAppWidget(hostView, launcherInfo);
         if (hostView.getParent() == null) {
-            mWorkspace.addInScreen(hostView, launcherInfo);
+            if (itemInfo.container > 0) {
+                View collection = mWorkspace.getViewByItemId(itemInfo.container);
+                if (collection instanceof WidgetStackView stackView) {
+                    stackView.addWidgetView(launcherInfo, hostView);
+                } else {
+                    mWorkspace.addInScreen(hostView, launcherInfo);
+                }
+            } else {
+                mWorkspace.addInScreen(hostView, launcherInfo);
+            }
         }
 
         // Show the widget resize frame.
-        if (hostView instanceof LauncherAppWidgetHostView) {
+        if (itemInfo.container <= 0 && hostView instanceof LauncherAppWidgetHostView) {
             final LauncherAppWidgetHostView launcherHostView = (LauncherAppWidgetHostView) hostView;
             showWidgetResizeFrame(launcherHostView, launcherInfo, presenterPos);
         }
@@ -1934,6 +1954,12 @@ public class Launcher extends StatefulActivity<LauncherState>
                 mWorkspace.removeWorkspaceItem(v);
             }
             if (deleteFromDb) {
+                if (ci instanceof WidgetStackInfo stackInfo) {
+                    // Release the app widget ids, deleting the collection only drops the rows.
+                    for (LauncherAppWidgetInfo widget : new ArrayList<>(stackInfo.getWidgets())) {
+                        getModelWriter().deleteWidgetInfo(widget, getAppWidgetHolder(), reason);
+                    }
+                }
                 getModelWriter().deleteCollectionAndContentsFromDatabase(ci);
             }
         } else if (itemInfo instanceof LauncherAppWidgetInfo) {
@@ -1968,6 +1994,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         } else if (collectionIcon instanceof AppPairIcon appPairIcon) {
             removeItem(appPairIcon, appPairIcon.getInfo(), deleteFromDb,
                     "removing app pair because one of its member apps was removed");
+            return true;
+        } else if (collectionIcon instanceof WidgetStackView stackView) {
+            stackView.removeCurrentWidget(deleteFromDb);
             return true;
         }
         return false;
@@ -2969,6 +2998,64 @@ public class Launcher extends StatefulActivity<LauncherState>
      */
     public void launchAppPair(AppPairIcon appPairIcon) {
         // Overridden
+    }
+
+    private LauncherAppWidgetInfo mPendingStackWidget;
+    private WidgetStackInfo mPendingStackContainer;
+
+    /** Opens the widget picker to choose a widget of the same size for a stack. */
+    public void startWidgetStackPicker(
+            @Nullable LauncherAppWidgetInfo widget,
+            @Nullable WidgetStackInfo stack) {
+        if (getPackageManager().isSafeMode()) {
+            Toast.makeText(this, R.string.safemode_widget_error, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ItemInfo target = widget != null ? widget : stack;
+        if (target == null) {
+            return;
+        }
+        mPendingStackWidget = widget;
+        mPendingStackContainer = stack;
+        Intent intent = new Intent(Intent.ACTION_PICK)
+                .setPackage(getPackageName())
+                .putExtra(WidgetPickerConfig.EXTRA_UI_SURFACE,
+                        WidgetPickerConfig.WIDGET_STACK_UI_SURFACE)
+                .putExtra(WidgetPickerConfig.EXTRA_REQUIRED_SPAN_X, target.spanX)
+                .putExtra(WidgetPickerConfig.EXTRA_REQUIRED_SPAN_Y, target.spanY)
+                .putExtra(AppWidgetManager.EXTRA_CATEGORY_FILTER,
+                        AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN);
+        startActivityForResult(intent, REQUEST_PICK_STACK_WIDGET);
+    }
+
+    private void onStackWidgetPicked(int resultCode, Intent data) {
+        LauncherAppWidgetInfo widget = mPendingStackWidget;
+        WidgetStackInfo stack = mPendingStackContainer;
+        mPendingStackWidget = null;
+        mPendingStackContainer = null;
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        ComponentName provider =
+                data.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName.class);
+        UserHandle user = data.getParcelableExtra(Intent.EXTRA_USER, UserHandle.class);
+        if (provider == null || user == null) {
+            return;
+        }
+        LauncherAppWidgetProviderInfo providerInfo =
+                new WidgetManagerHelper(this).findProvider(provider, user);
+        if (providerInfo == null) {
+            return;
+        }
+        PendingAddWidgetInfo picked = new PendingAddWidgetInfo(
+                providerInfo, LauncherSettings.Favorites.CONTAINER_WIDGETS_TRAY);
+        getStateManager().goToState(NORMAL, forSuccessCallback(() -> {
+            if (widget != null) {
+                mWorkspace.createWidgetStackFromPicker(widget, picked);
+            } else if (stack != null) {
+                mWorkspace.addWidgetToExistingStackFromPicker(stack, picked);
+            }
+        }));
     }
 
     /**

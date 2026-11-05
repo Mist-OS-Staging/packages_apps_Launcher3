@@ -36,7 +36,9 @@ import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT
 import com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
 import com.android.launcher3.LauncherSettings.Favorites.RESTORED
 import com.android.launcher3.LauncherSettings.Favorites._ID
@@ -50,6 +52,7 @@ import com.android.launcher3.icons.cache.CacheLookupFlag
 import com.android.launcher3.logging.FileLog
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.CollectionInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.IconRequestInfo
 import com.android.launcher3.model.data.ItemInfo
@@ -364,6 +367,14 @@ constructor(
      * one.
      */
     fun findOrMakeFolder(id: Int, loadedItems: IntSparseArrayMap<ItemInfo>): CollectionInfo {
+        return findOrMakeCollection(id, -1, loadedItems)
+    }
+
+    fun findOrMakeCollection(
+        id: Int,
+        childItemType: Int,
+        loadedItems: IntSparseArrayMap<ItemInfo>,
+    ): CollectionInfo {
         // See if a placeholder was created for us already
         val info = loadedItems[id]
         if (info is CollectionInfo) return info
@@ -375,7 +386,14 @@ constructor(
         // if the desired container is supposed to be a folder or an app pair. In the case that
         // it is an app pair, the blank folder will be replaced by a blank app pair when the app
         // pair is getting processed, in WorkspaceItemProcessor.processFolderOrAppPair().
-        pending = FolderInfo()
+        pending =
+            if (
+                childItemType == ITEM_TYPE_APPWIDGET || childItemType == ITEM_TYPE_CUSTOM_APPWIDGET
+            ) {
+                WidgetStackInfo()
+            } else {
+                FolderInfo()
+            }
         pending.id = id
         pendingCollectionInfo.put(id, pending)
         return pending
@@ -406,10 +424,12 @@ constructor(
             if (
                 (info.itemType == ITEM_TYPE_APP_GROUP ||
                     info.itemType == ITEM_TYPE_DEEP_SHORTCUT ||
-                    info.itemType == ITEM_TYPE_APPLICATION) &&
+                    info.itemType == ITEM_TYPE_APPLICATION ||
+                    info.itemType == ITEM_TYPE_APPWIDGET ||
+                    info.itemType == ITEM_TYPE_CUSTOM_APPWIDGET) &&
                     !info.container.isHotseatOrDesktopContainer()
             ) {
-                findOrMakeFolder(info.container, loadedItems).add(info)
+                findOrMakeCollection(info.container, info.itemType, loadedItems).add(info)
             }
             restoreEventLogger?.logSingleFavoritesItemRestored(info.itemType)
         } else if (info.id != ItemInfo.NO_ID) {

@@ -23,6 +23,7 @@ import android.graphics.Point
 import android.util.ArrayMap
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.LauncherSettings.Favorites.APPWIDGET_ID
 import com.android.launcher3.LauncherSettings.Favorites.APPWIDGET_PROVIDER
 import com.android.launcher3.LauncherSettings.Favorites.CELLX
@@ -93,6 +94,13 @@ class DbReader(val mDb: SQLiteDatabase, val mTableName: String, val mContext: Co
                         // that the app pair was created by mistake and should be removed.
                         if (!AppPairInfo.hasValidItemCount(total)) {
                             throw Exception("App group contains an unsupported number of items")
+                        }
+                    }
+
+                    LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK -> {
+                        val total = getFolderItemsCount(entry)
+                        if (total == 0) {
+                            throw Exception("Widget stack is empty")
                         }
                     }
 
@@ -186,6 +194,12 @@ class DbReader(val mDb: SQLiteDatabase, val mTableName: String, val mContext: Co
                         check(AppPairInfo.hasValidItemCount(getFolderItemsCount(entry))) {
                             "App group contains an unsupported number of items"
                         }
+                    }
+
+                    LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK -> {
+                        check(getFolderItemsCount(entry) > 0) { "Widget stack is empty" }
+                        entry.minSpanX = entry.spanX
+                        entry.minSpanY = entry.spanY
                     }
 
                     else -> throw Exception("Invalid item type")

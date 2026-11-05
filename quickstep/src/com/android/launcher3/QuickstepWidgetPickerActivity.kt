@@ -143,6 +143,8 @@ open class QuickstepWidgetPickerActivity : WidgetPickerActivity(), WidgetPickerP
             isDesktopFormFactor = Utilities.shouldEnableMouseInteractionChanges(applicationContext),
             enableCursorDrivenWorkflows =
                 Utilities.shouldEnableCursorDrivenWorkflows(applicationContext),
+            requiredSpanX = intent.getIntExtra(WidgetPickerConfig.EXTRA_REQUIRED_SPAN_X, 0),
+            requiredSpanY = intent.getIntExtra(WidgetPickerConfig.EXTRA_REQUIRED_SPAN_Y, 0),
         )
     }
 
@@ -224,7 +226,7 @@ open class QuickstepWidgetPickerActivity : WidgetPickerActivity(), WidgetPickerP
          */
         private const val EXTRA_UI_SURFACE = "ui_surface"
         private const val LOCKSCREEN_WIDGETS_HUB_UI_SURFACE = "widgets_hub"
-        private val UI_SURFACE_PATTERN: Pattern = Pattern.compile("^(widgets|widgets_hub)$")
+        private val UI_SURFACE_PATTERN: Pattern = Pattern.compile("^(widgets|widgets_hub|widget_stack)$")
 
         /** User ids that should be filtered out of the widget lists created by this activity. */
         private const val EXTRA_USER_ID_FILTER = "filtered_user_ids"

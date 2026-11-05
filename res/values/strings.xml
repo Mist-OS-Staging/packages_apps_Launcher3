@@ -745,4 +745,8 @@
     <string name="overscroll_max_stretch_summary">How far the list can be pulled past its edge, as a percentage of its size</string>
     <string name="overscroll_velocity_scale_title">Fling velocity scale</string>
     <string name="overscroll_velocity_scale_summary">How strongly a fling at the edge feeds into the overscroll spring</string>
+    <string name="create_widget_stack">Create stack</string>
+    <string name="add_widget_to_stack">Add widget</string>
+    <string name="select_widget_to_stack">Select a widget to stack</string>
+    <string name="widget_stack_full">Widget stack is full</string>
 </resources>
