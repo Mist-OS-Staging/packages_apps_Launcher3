@@ -24,6 +24,7 @@ import android.view.animation.PathInterpolator
 import com.android.app.animation.Interpolators
 import com.android.launcher3.Utilities
 import com.android.launcher3.views.ActivityContext
+import com.android.quickstep.cos.CosAppAnimation
 import com.android.quickstep.util.RectFSpringAnim.OnUpdateListener
 import com.android.quickstep.util.SurfaceTransaction
 import com.android.quickstep.util.SurfaceTransactionApplier
@@ -51,7 +52,10 @@ constructor(
 ) : OnUpdateListener {
 
     private val matrix = Matrix()
-    private val transaction = SurfaceTransaction()
+    private val sharedTransaction = SurfaceTransaction()
+    // ColorOS transitions animate on their own frame callback, so every frame needs its own
+    // transaction: a shared one can still be queued with the applier when it is written again.
+    private val freshTransactions = CosAppAnimation.isEnabled(activityContext.asContext())
     private val tmpPos = Point()
     private val currentAnimTargetRectF = RectF()
     private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
@@ -104,6 +108,7 @@ constructor(
 
     override fun onUpdate(currentRectF: RectF, progress: Float) {
         appTargets ?: return
+        val transaction = if (freshTransactions) SurfaceTransaction() else sharedTransaction
         for (i in appTargets.indices.reversed()) {
             val target = appTargets[i]
             val builder = transaction.forSurface(target.leash)
