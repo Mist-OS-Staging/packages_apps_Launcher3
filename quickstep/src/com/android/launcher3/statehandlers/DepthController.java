@@ -136,6 +136,7 @@ public class DepthController<
         if (isStarted) {
             ensureDependencies();
             addOnDrawListener();
+            pauseBlursOnWindows(false);
         } else {
             removeOnDrawListener();
             setBaseSurface(null);

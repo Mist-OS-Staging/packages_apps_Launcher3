@@ -278,6 +278,13 @@ public class BaseDepthControllerImpl<
         }
         mPauseBlurs = pause;
         applyDepthAndBlur();
+        if (mContainer instanceof Launcher launcher && launcher.getHotseat() != null) {
+            launcher.getHotseat().postInvalidate();
+        }
+    }
+
+    public boolean isBlursPaused() {
+        return mPauseBlurs;
     }
 
     protected boolean shouldBlur() {
