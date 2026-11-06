@@ -164,6 +164,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 }
 
                 @Override
+                public boolean shouldUseCosCloseAnimation() {
+                    return true;
+                }
+
+                @Override
                 public float getEndRadius(RectF cropRectF) {
                     return endRadius;
                 }

@@ -2406,8 +2406,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 && !isTransluscent
                 && !mDeviceProfile.getDeviceProperties().isTablet()
                 && !mDeviceProfile.isTaskbarPresent;
-        final boolean useCosSpring =
-                mCosAppAnimations && floatingIconView != null && !isTransluscent;
+        final boolean useCosSpring = mCosAppAnimations
+                && (floatingIconView != null || islandTarget != null)
+                && !isTransluscent;
         RectFSpringAnim anim = new RectFSpringAnim(useCosSpring
                 ? new RectFSpringAnim.CosSpringConfig(
                         mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect)
