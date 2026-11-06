@@ -2146,8 +2146,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 public float getCornerRadius(float progress) {
-                    return startWindowCornerRadius
-                            + progress * (islandTarget.height() / 2f - startWindowCornerRadius);
+                    return MistBarAnimation.getCornerRadius(
+                            startWindowCornerRadius, islandTarget.height() / 2f, progress);
                 }
             });
         } else {

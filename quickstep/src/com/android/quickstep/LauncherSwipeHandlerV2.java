@@ -156,7 +156,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 @Override
                 protected float getWindowCornerRadius(float progress) {
                     float startRadius = QuickStepContract.getWindowCornerRadius(mContainer);
-                    return startRadius + progress * (islandTarget.height() / 2f - startRadius);
+                    return MistBarAnimation.getCornerRadius(
+                            startRadius, islandTarget.height() / 2f, progress);
                 }
 
                 @Override
