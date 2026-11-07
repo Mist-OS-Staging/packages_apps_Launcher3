@@ -83,6 +83,11 @@ class AnimatorBackState @JvmOverloads constructor(
     }
 
     override fun cancel() {
+        if (springAnim?.isNothing == true) {
+            springAnim.cancel()
+            anim?.cancel()
+            return
+        }
         if (registerStateAnimation) return
         if (springAnim?.isCos == true) springAnim.detachWindow() else springAnim?.cancel()
         anim?.cancel()

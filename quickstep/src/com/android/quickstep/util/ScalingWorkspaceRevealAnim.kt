@@ -184,7 +184,8 @@ class ScalingWorkspaceRevealAnim(
             // This is because hotseat visibility can also be changed based off of alpha in
             // WorkspaceRevealAnim which also calls setViewAlpha.
             // b/428257480 Ideally we should be settings MultiValueAlpha with 2 channels instead.
-            val hotseatDelay = HOTSEAT_FADE_DELAY_MS.toFloat() / duration
+            val hotseatDelay =
+                if (isNothingAnimation) 0f else HOTSEAT_FADE_DELAY_MS.toFloat() / duration
             animation.setViewAlpha(
                 hotseat,
                 MAX_ALPHA,
