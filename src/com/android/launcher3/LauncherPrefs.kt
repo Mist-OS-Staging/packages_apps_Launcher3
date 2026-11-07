@@ -568,6 +568,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SEARCH_RECENT_SCREENSHOTS = backedUpItem("pref_search_recent_screenshots", false)
         @JvmField val COS_APP_ANIMATIONS = backedUpItem("pref_cos_app_animations", false)
         @JvmField val CADDY_FAVORITES = backedUpItem("pref_caddy_favorites", "{}")
+        @JvmField val SEARCH_GLANCEABLE = backedUpItem("pref_search_glanceable", true)
+        @JvmField val SEARCH_RECENT_DOWNLOADS = backedUpItem("pref_search_recent_downloads", true)
     }
 }
 
