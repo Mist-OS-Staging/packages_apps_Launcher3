@@ -53,7 +53,7 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.pageindicators.PageIndicator;
-import com.android.launcher3.pageindicators.PageIndicatorDots;
+import com.android.launcher3.pageindicators.PageIndicatorDotsWithArrows;
 import com.android.launcher3.qsb.CompactSearchBar;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.LauncherBindableItemsContainer.ItemOperator;
@@ -61,6 +61,7 @@ import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.util.MultiValueAlpha;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.widget.PendingAddWidgetInfo;
 
@@ -127,7 +128,8 @@ public class Hotseat extends CellLayout implements Insettable {
     private final Rect mInsets = new Rect();
     private boolean mHasInsets;
     private int mBackgroundTopInset;
-    private int mSearchPillCentreFromBottom = -1;
+    private final Rect mSearchPillBounds = new Rect();
+    private final Runnable mBindPageIndicatorRunnable = this::bindPageIndicatorToSearchPill;
     private boolean mShowHotseatBg;
     private boolean mHotseatBlur;
     private int mBlurDepth;
@@ -493,7 +495,10 @@ public class Hotseat extends CellLayout implements Insettable {
             updateBlurState();
             invalidate();
         }
-        updateSearchPillCentre();
+        if (changed || isSearchPillPageIndicatorEnabled()) {
+            removeCallbacks(mBindPageIndicatorRunnable);
+            post(mBindPageIndicatorRunnable);
+        }
     }
 
     @Override
@@ -513,6 +518,10 @@ public class Hotseat extends CellLayout implements Insettable {
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(mBindPageIndicatorRunnable);
+        if (mWorkspace != null && mWorkspace.getPageIndicator() != null) {
+            mWorkspace.getPageIndicator().setRevealListener(null);
+        }
         mBackdropBlur.onDetachedFromWindow();
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         LauncherPrefs.get(getContext()).removeListener(mPrefChangeListener,
@@ -692,6 +701,10 @@ public class Hotseat extends CellLayout implements Insettable {
         return mIsCompactSearchBar;
     }
 
+    public boolean isSearchPillPageIndicatorEnabled() {
+        return isCompactSearchBarEnabled() && !mActivity.getDeviceProfile().isVerticalBarLayout();
+    }
+
     /**
      * Returns the QSB inside hotseat, or null if QSB is not enabled.
      */
@@ -765,26 +778,16 @@ public class Hotseat extends CellLayout implements Insettable {
      * Returns true if applied, false if compact search bar is not active.
      */
     public boolean applySearchPillPageIndicatorLayout() {
-        if (!isCompactSearchBarEnabled() || mWorkspace == null) {
+        if (!isSearchPillPageIndicatorEnabled() || mWorkspace == null) {
             return false;
         }
         PageIndicator pageIndicator = mWorkspace.getPageIndicator();
-        if (!(pageIndicator instanceof PageIndicatorDots dots)) {
-            return false;
-        }
-        View pageIndicatorContainer = (View) dots.getParent();
-        if (pageIndicatorContainer == null
+        if (!(pageIndicator instanceof View pageIndicatorContainer)
                 || !(pageIndicatorContainer.getLayoutParams() instanceof FrameLayout.LayoutParams lp)) {
             return false;
         }
-
-        View leftArrow = pageIndicatorContainer.findViewById(R.id.left_indicator_arrow);
-        if (leftArrow != null) {
-            leftArrow.setVisibility(View.GONE);
-        }
-        View rightArrow = pageIndicatorContainer.findViewById(R.id.right_indicator_arrow);
-        if (rightArrow != null) {
-            rightArrow.setVisibility(View.GONE);
+        if (pageIndicator instanceof PageIndicatorDotsWithArrows withArrows) {
+            withArrows.setArrowsSuppressed(true);
         }
 
         View pill = getActiveSearchPill();
@@ -794,61 +797,46 @@ public class Hotseat extends CellLayout implements Insettable {
                 getResources().getDimensionPixelSize(R.dimen.workspace_page_indicator_height),
                 pillHeight);
 
-        int centerFromBottom = mSearchPillCentreFromBottom;
-        if (centerFromBottom <= 0) {
-            if (pill != null && pill.isAttachedToWindow() && pill.getHeight() > 0
-                    && mActivity.getDragLayer() != null && mActivity.getDragLayer().getHeight() > 0) {
-                int[] pillLoc = new int[2];
-                int[] dragLayerLoc = new int[2];
-                pill.getLocationInWindow(pillLoc);
-                mActivity.getDragLayer().getLocationInWindow(dragLayerLoc);
-                int pillCenterY = (pillLoc[1] - dragLayerLoc[1]) + pill.getHeight() / 2;
-                centerFromBottom = mActivity.getDragLayer().getHeight() - pillCenterY;
-            } else {
-                DeviceProfile grid = mActivity.getDeviceProfile();
-                centerFromBottom = grid.getHotseatProfile().getBarSizePx();
-            }
+        int centerFromBottom = mActivity.getDeviceProfile().getHotseatProfile().getBarSizePx();
+        if (getSearchPillBounds(mSearchPillBounds)) {
+            centerFromBottom = mActivity.getDragLayer().getHeight() - mSearchPillBounds.centerY();
+            pageIndicatorContainer.setTranslationX(mSearchPillBounds.centerX()
+                    - mActivity.getDragLayer().getWidth() / 2f);
+        } else {
+            pageIndicatorContainer.setTranslationX(0f);
         }
 
         int margin = centerFromBottom - height / 2;
 
         if (lp.height != height || lp.bottomMargin != margin
-                || lp.gravity != (Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM)) {
+                || lp.gravity != (Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM)
+                || lp.leftMargin != 0 || lp.rightMargin != 0) {
             lp.height = height;
             lp.bottomMargin = margin;
+            lp.leftMargin = lp.rightMargin = 0;
             lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
             pageIndicatorContainer.setLayoutParams(lp);
         }
         return true;
     }
 
-    private void updateSearchPillCentre() {
-        if (!isCompactSearchBarEnabled()) {
-            if (mSearchPillCentreFromBottom != -1) {
-                mSearchPillCentreFromBottom = -1;
-                bindPageIndicatorToSearchPill();
-            }
-            return;
-        }
+    private boolean getSearchPillBounds(Rect bounds) {
         View pill = getActiveSearchPill();
-        int centre = -1;
-        if (pill != null && pill.isAttachedToWindow() && pill.getHeight() > 0
-                && mActivity.getDragLayer() != null && mActivity.getDragLayer().getHeight() > 0) {
-            int[] pillLoc = new int[2];
-            int[] dragLayerLoc = new int[2];
-            pill.getLocationInWindow(pillLoc);
-            mActivity.getDragLayer().getLocationInWindow(dragLayerLoc);
-            int pillCenterY = (pillLoc[1] - dragLayerLoc[1]) + pill.getHeight() / 2;
-            centre = mActivity.getDragLayer().getHeight() - pillCenterY;
+        View dragLayer = mActivity.getDragLayer();
+        if (pill == null || !pill.isLaidOut() || dragLayer == null || !dragLayer.isLaidOut()) {
+            return false;
         }
-        if (centre <= 0) {
-            DeviceProfile grid = mActivity.getDeviceProfile();
-            centre = grid.getHotseatProfile().getBarSizePx();
+        bounds.set(0, 0, pill.getWidth(), pill.getHeight());
+        View current = pill;
+        while (current != dragLayer) {
+            bounds.offset(current.getLeft(), current.getTop());
+            if (!(current.getParent() instanceof View parent)) {
+                return false;
+            }
+            bounds.offset(-parent.getScrollX(), -parent.getScrollY());
+            current = parent;
         }
-        if (centre != mSearchPillCentreFromBottom) {
-            mSearchPillCentreFromBottom = centre;
-            post(this::bindPageIndicatorToSearchPill);
-        }
+        return true;
     }
 
     public void bindPageIndicatorToSearchPill() {
@@ -856,42 +844,54 @@ public class Hotseat extends CellLayout implements Insettable {
             return;
         }
         PageIndicator pageIndicator = mWorkspace.getPageIndicator();
-        if (!(pageIndicator instanceof PageIndicatorDots dots)) {
+        if (!(pageIndicator instanceof View container)) {
             return;
         }
 
-        if (!isCompactSearchBarEnabled()) {
-            dots.setRevealListener(null);
-            if (dots.getParent() instanceof View container) {
-                container.setAlpha(1f);
-                container.setScaleX(1f);
-                container.setScaleY(1f);
+        if (!isSearchPillPageIndicatorEnabled()) {
+            pageIndicator.setRevealListener(null);
+            if (pageIndicator instanceof PageIndicatorDotsWithArrows withArrows) {
+                withArrows.setArrowsSuppressed(false);
             }
-            dots.setScaleX(1f);
-            dots.setScaleY(1f);
+            pageIndicator.setShouldAutoHide(LauncherPrefs.AUTO_HIDE_DOTS.get(getContext())
+                    && !Utilities.shouldEnableMouseInteractionChanges(getContext()));
+            pageIndicator.setPaintColor(Themes.getAttrBoolean(getContext(),
+                    R.attr.isWorkspaceDarkText) ? Color.BLACK : Color.WHITE);
+            container.setAlpha(1f);
+            container.setScaleX(1f);
+            container.setScaleY(1f);
+            container.setTranslationX(0f);
             setSearchPillReveal(0f);
             mWorkspace.setPageIndicatorInset();
             return;
         }
 
         applySearchPillPageIndicatorLayout();
-        dots.setShouldAutoHide(true);
-        dots.setRevealListener(this::onPageDotsRevealChanged);
+        android.widget.TextView searchText = mQsb.findViewById(R.id.compact_search_bar_text);
+        if (searchText != null) {
+            pageIndicator.setPaintColor(searchText.getCurrentTextColor());
+        }
+        pageIndicator.setShouldAutoHide(true);
+        pageIndicator.setRevealListener(this::onPageDotsRevealChanged);
         onPageDotsRevealChanged();
     }
 
     private void onPageDotsRevealChanged() {
         if (mWorkspace == null) return;
         PageIndicator pageIndicator = mWorkspace.getPageIndicator();
-        if (pageIndicator instanceof PageIndicatorDots dots) {
-            float reveal = dots.getReveal();
+        if (pageIndicator instanceof View container) {
+            float reveal = pageIndicator.getReveal();
             setSearchPillReveal(reveal);
-            if (dots.getParent() instanceof View container) {
-                container.setAlpha(reveal);
-                float scale = 0.85f + 0.15f * reveal;
-                container.setScaleX(scale);
-                container.setScaleY(scale);
+            container.setAlpha(1f);
+            float scale = 0.85f + 0.15f * reveal;
+            View pill = getActiveSearchPill();
+            View dots = container.findViewById(R.id.page_indicator_dots);
+            if (pill != null && pill.getWidth() > 0 && dots != null && dots.getWidth() > 0) {
+                scale *= Math.min(1f, Math.max(0,
+                        pill.getWidth() - Utilities.dpToPx(16)) / (float) dots.getWidth());
             }
+            container.setScaleX(scale);
+            container.setScaleY(scale);
         }
     }
 

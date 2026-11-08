@@ -38,6 +38,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var pageIndicatorContentContainer: LinearLayout
     private var markersCount: Int = 0
     private var activePage: Int = 0
+    private var arrowsSuppressed: Boolean = false
 
     init {
         LayoutInflater.from(context).inflate(R.layout.page_indicator_dots_with_arrows, this, true)
@@ -65,7 +66,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private fun updateArrowVisibility() {
         // if the markersCount is only 1 or less there is no reason to show the arrows
-        setArrowsVisible(markersCount > 1 && Utilities.shouldEnableMouseInteractionChanges(context))
+        setArrowsVisible(
+            !arrowsSuppressed &&
+                markersCount > 1 &&
+                Utilities.shouldEnableMouseInteractionChanges(context)
+        )
 
         // This logic handles when the counter is on the corners when can't scroll anymore
         if (Utilities.shouldEnableMouseInteractionChanges(context)) {
@@ -92,8 +97,21 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private fun updateBackgroundVisibility() {
         pageIndicatorContentContainer.background.alpha =
-            if (markersCount > 1 && Utilities.shouldEnableMouseInteractionChanges(context)) 255
+            if (
+                !arrowsSuppressed &&
+                    markersCount > 1 &&
+                    Utilities.shouldEnableMouseInteractionChanges(context)
+            )
+                255
             else 0
+    }
+
+    /** Hides the pagination arrows while the dots share the Search pill spot. */
+    fun setArrowsSuppressed(suppressed: Boolean) {
+        if (arrowsSuppressed == suppressed) return
+        arrowsSuppressed = suppressed
+        updateArrowVisibility()
+        updateBackgroundVisibility()
     }
 
     /**
@@ -113,4 +131,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     override fun skipAnimationsToEnd() = pageIndicator.skipAnimationsToEnd()
 
     override fun setPaintColor(color: Int) = pageIndicator.setPaintColor(color)
+
+    override fun getReveal(): Float = pageIndicator.getReveal()
+
+    override fun setRevealListener(listener: Runnable?) = pageIndicator.setRevealListener(listener)
 }
