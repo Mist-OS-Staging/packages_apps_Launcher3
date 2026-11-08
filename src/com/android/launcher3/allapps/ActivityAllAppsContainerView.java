@@ -420,11 +420,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (active) {
             // Hide the app grid before the container is shown, without waiting for results.
             animateToSearchState(true, 0);
-            post(() -> {
-                if (getSearchUiManager() != null) {
-                    getSearchUiManager().focusSearchField();
-                }
-            });
         }
     }
 
@@ -435,11 +430,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /** Invoke when the current search session is finished. */
     public void onClearSearchResult() {
         getMainAdapterProvider().clearHighlightedItem();
+        mUniversalSearchActive = false;
         animateToSearchState(false);
-        if (mUniversalSearchActive) {
-            mUniversalSearchActive = false;
-        }
-        rebindAdapters();
+        rebindAdapters(true);
     }
 
     /**
