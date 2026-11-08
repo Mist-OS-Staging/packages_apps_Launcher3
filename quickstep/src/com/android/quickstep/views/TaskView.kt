@@ -1299,10 +1299,16 @@ constructor(
                 setDrawable(icon)
                 setOnClickListener {
                     if (!confirmSecondSplitSelectApp()) {
+                        if (snapToStackedTaskFirst()) {
+                            return@setOnClickListener
+                        }
                         showTaskMenu(this)
                     }
                 }
                 setOnLongClickListener {
+                    if (snapToStackedTaskFirst()) {
+                        return@setOnLongClickListener true
+                    }
                     requestDisallowInterceptTouchEvent(true)
                     showTaskMenu(this)
                 }
@@ -1312,6 +1318,25 @@ constructor(
                 setOnLongClickListener(null)
             }
         }
+    }
+
+    /**
+     * In the stacked recents style, a tap on a card that is not centred only brings it to the
+     * centre. Returns true if the tap was used up that way.
+     */
+    private fun snapToStackedTaskFirst(): Boolean {
+        val recents = recentsView ?: return false
+        if (!recents.isStackRecentsStyleActive) return false
+        val pageIndex = recents.indexOfChild(this)
+        if (
+            pageIndex < 0 ||
+                (this == recents.currentPageTaskView &&
+                    recents.isTaskInExpectedScrollPosition(this))
+        ) {
+            return false
+        }
+        recents.snapToPage(pageIndex)
+        return true
     }
 
     private fun onClick() {
@@ -1329,6 +1354,9 @@ constructor(
                 "${taskIds.contentToString()} - onClick - ignoring click: the state manager is " +
                     "not in an interactive state (state=${recentsView?.stateManager?.state})",
             )
+            return
+        }
+        if (snapToStackedTaskFirst()) {
             return
         }
         launchWithAnimation()

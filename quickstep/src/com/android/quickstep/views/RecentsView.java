@@ -1511,6 +1511,12 @@ public abstract class RecentsView<
         return taskStart >= start && taskEnd <= end;
     }
 
+    /** Whether the stacked (overlapping cards) recents style is selected. */
+    public boolean isStackRecentsStyleActive() {
+        return mRecentStyleController.getCurrentStyle()
+                == com.android.quickstep.recents.style.RecentStyle.ONE_UI_STACK;
+    }
+
     /**
      * Returns true if the given TaskView is in expected scroll position.
      */
