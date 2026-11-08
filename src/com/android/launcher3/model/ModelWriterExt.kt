@@ -16,6 +16,9 @@
 package com.android.launcher3.model
 
 import androidx.annotation.WorkerThread
+import com.android.launcher3.LauncherSettings.Favorites
+import com.android.launcher3.model.data.FolderInfo
+import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.Preconditions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -49,5 +52,16 @@ suspend fun <T> IModelWriter.scheduleTransactionSuspending(block: (TransactionCo
             },
             block = block,
         )
+    }
+}
+
+/**
+ * Moves [items] out of [folder] to their already-updated desktop positions and deletes the empty
+ * [folder], all inside one database transaction.
+ */
+fun IModelWriter.ungroupFolderInDatabase(folder: FolderInfo, items: List<ItemInfo>) {
+    scheduleTransaction<Unit> { ctx ->
+        ctx.moveItemsInDatabase(items, Favorites.CONTAINER_DESKTOP, 0)
+        ctx.deleteItemsFromDatabase(listOf(folder), "ungroup folder")
     }
 }
