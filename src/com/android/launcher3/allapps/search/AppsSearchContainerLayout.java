@@ -34,6 +34,7 @@ import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.speech.RecognizerIntent;
 import android.text.Selection;
 import android.text.SpannableStringBuilder;
 import android.text.method.TextKeyListener;
@@ -56,7 +57,6 @@ import com.android.launcher3.ExtendedEditText;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
-import com.android.launcher3.qsb.QsbContainerView;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsStore;
@@ -242,13 +242,13 @@ public class AppsSearchContainerLayout extends ExtendedEditText
                 intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 break;
             case ACTION_VOICE:
-                String searchPackage = QsbContainerView.getSearchWidgetPackageName(getContext());
-                if (searchPackage == null) {
-                    return;
+                intent = new Intent(RecognizerIntent.ACTION_WEB_SEARCH)
+                        .setPackage(Utilities.GSA_PACKAGE)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
+                if (intent.resolveActivity(getContext().getPackageManager()) == null) {
+                    intent = new Intent(Intent.ACTION_VOICE_COMMAND);
                 }
-                intent = new Intent(Intent.ACTION_VOICE_COMMAND)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                        .setPackage(searchPackage);
                 break;
             case ACTION_LENS:
                 intent = new Intent(Intent.ACTION_VIEW)
