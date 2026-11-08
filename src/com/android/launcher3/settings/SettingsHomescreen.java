@@ -250,6 +250,24 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             initPreferences(screen);
 
             mAutoAddIconsPref = screen.findPreference(SessionCommitReceiver.ADD_ICON_PREFERENCE_KEY);
+
+            SwitchPreferenceCompat cosAnimationsPref = screen.findPreference(
+                    LauncherPrefs.COS_APP_ANIMATIONS.getSharedPrefKey());
+            if (cosAnimationsPref != null) {
+                cosAnimationsPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                    if (!Boolean.TRUE.equals(newValue)) {
+                        return true;
+                    }
+                    new AlertDialog.Builder(getContext())
+                            .setMessage(R.string.cos_app_animations_warning)
+                            .setPositiveButton(R.string.cos_app_animations_enable,
+                                    (dialog, which) -> cosAnimationsPref.setChecked(true))
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                    return false;
+                });
+            }
+
             Preference clearHomeScreenPref = screen.findPreference("pref_clear_home_screen");
             if (clearHomeScreenPref != null) {
                 clearHomeScreenPref.setOnPreferenceClickListener(pref -> {
