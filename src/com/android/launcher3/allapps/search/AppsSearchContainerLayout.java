@@ -386,6 +386,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     @Override
     protected void onFocusChanged(boolean gainFocus, int direction, Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (gainFocus && mAppsView != null && !mAppsView.isUniversalSearchActive()) {
+            mAppsView.setUniversalSearchActive(true);
+        }
         updateWidthState();
         invalidate();
     }
@@ -441,6 +444,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
 
     @Override
     public void focusSearchField() {
+        if (mAppsView != null && !mAppsView.isUniversalSearchActive()) {
+            mAppsView.setUniversalSearchActive(true);
+        }
         mSearchBarController.focusSearchField();
     }
 
