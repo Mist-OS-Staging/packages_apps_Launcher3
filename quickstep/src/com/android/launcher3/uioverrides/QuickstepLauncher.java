@@ -524,9 +524,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     protected void onScreenOnChanged(boolean isOn) {
-        if (!isOn && mAppTransitionManager != null) {
-            mAppTransitionManager.cancelImmediateAppLaunch();
-        }
         if (!isOn && isRecentsViewVisible()) {
             ((RecentsView) getOverviewPanel()).startHome();
         } else {
@@ -540,9 +537,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mUnlockAnimationController.cancel();
         }
         RunnableList deferred = new RunnableList();
-        if (mAppTransitionManager != null) {
-            deferred.add(mAppTransitionManager.beginImmediateAppLaunch(v, item));
-        }
         if (com.android.quickstep.AbsSwipeUpHandler.finishHomeFlightForLaunch(() -> {
             if (isDestroyed()) {
                 deferred.executeAllAndDestroy();
@@ -1091,10 +1085,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     protected void onNewIntent(Intent intent) {
-        if (Intent.ACTION_MAIN.equals(intent.getAction())
-                && intent.hasCategory(Intent.CATEGORY_HOME) && mAppTransitionManager != null) {
-            mAppTransitionManager.cancelImmediateAppLaunch();
-        }
         boolean intentHasGestureNavContract = GestureNavContract.canBuildFromIntent(intent);
         super.onNewIntent(intent);
         var conn = mSysUIConnectionTracker.getActiveComponent().getValue();
