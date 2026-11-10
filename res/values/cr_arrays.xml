@@ -52,4 +52,12 @@
         <item>vertical</item>
         <item>ios</item>
     </string-array>
+    <string-array name="hotseat_shape_entries">
+        <item>@string/hotseat_shape_capsule</item>
+        <item>@string/hotseat_shape_rounded_square</item>
+    </string-array>
+    <string-array name="hotseat_shape_values" translatable="false">
+        <item>capsule</item>
+        <item>rounded_square</item>
+    </string-array>
 </resources>
