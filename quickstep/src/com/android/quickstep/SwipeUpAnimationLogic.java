@@ -214,6 +214,11 @@ public abstract class SwipeUpAnimationLogic implements
             return false;
         }
 
+        /** Returns true if the animation target is the dock search bar. */
+        public boolean isQsb() {
+            return false;
+        }
+
         public @NonNull RectF getWindowTargetRect() {
             PagedOrientationHandler orientationHandler = getOrientationHandler();
             DeviceProfile dp = mDp;
@@ -428,7 +433,11 @@ public abstract class SwipeUpAnimationLogic implements
                 && homeAnimationFactory.shouldUseCosCloseAnimation();
         final boolean useNothing = targetTaskView == null
                 && NothingAppAnimation.isEnabled(mContext);
-        RectFSpringAnim anim = new RectFSpringAnim(cos
+        final boolean useQsb = homeAnimationFactory.isQsb()
+                && (CosAppAnimation.isEnabled(mContext) || useNothing);
+        RectFSpringAnim anim = new RectFSpringAnim(useQsb
+                ? new RectFSpringAnim.QsbSpringConfig(mContext, mDp, startRect, targetRect)
+                : cos
                 ? new CosSpringConfig(mContext, mDp, startRect, targetRect)
                 : useNothing
                 ? new NothingSpringConfig(mContext, mDp, startRect, targetRect)
@@ -517,7 +526,9 @@ public abstract class SwipeUpAnimationLogic implements
             float endRadius = factory.getEndRadius(cropRectF);
             // The Nothing window is cropped instead of stretched, so its radius is applied in
             // the target space and must end at the size of the target, not of the window.
-            mEndRadius = mNothingAnimation && !factory.isWidget()
+            mEndRadius = factory.isQsb()
+                    ? endRadius
+                    : mNothingAnimation && !factory.isWidget()
                     ? endRadius * spring.getTargetRect().width()
                             / Math.max(1f, cropRectF.width())
                     : endRadius;

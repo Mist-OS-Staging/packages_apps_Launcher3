@@ -24,12 +24,15 @@ import static com.android.launcher3.util.MultiTranslateDelegate.INDEX_BUBBLE_ADJ
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Process;
 import android.util.AttributeSet;
 import android.view.CrossWindowBlurListeners;
 import android.view.Gravity;
@@ -52,9 +55,13 @@ import com.android.launcher3.dragndrop.SystemDragItemInfo;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
+import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pageindicators.PageIndicator;
 import com.android.launcher3.pageindicators.PageIndicatorDotsWithArrows;
 import com.android.launcher3.qsb.CompactSearchBar;
+import com.android.launcher3.qsb.DockSearchWidgetHelper;
+import com.android.launcher3.qsb.QsbLayout;
+import com.android.launcher3.qsb.QsbLayoutGoogle;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.LauncherBindableItemsContainer.ItemOperator;
 import com.android.launcher3.util.MultiPropertyFactory;
@@ -113,7 +120,7 @@ public class Hotseat extends CellLayout implements Insettable {
     private Workspace<?> mWorkspace;
     private boolean mSendTouchToWorkspace;
     private final MultiValueAlpha mIconsAlphaChannels;
-    private final @Nullable MultiValueAlpha mQsbAlphaChannels;
+    private @Nullable MultiValueAlpha mQsbAlphaChannels;
 
     private @Nullable MultiProperty mQsbTranslationX;
 
@@ -160,6 +167,7 @@ public class Hotseat extends CellLayout implements Insettable {
                     ? LayoutInflater.from(context)
                             .inflate(R.layout.search_container_hotseat_compact, this, false)
                     : LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
+            bindQsbTag(mQsb);
             addView(mQsb);
             if (mQsb instanceof Reorderable qsbReorderable) {
                 mQsbTranslationX = qsbReorderable.getTranslateDelegate()
@@ -195,6 +203,64 @@ public class Hotseat extends CellLayout implements Insettable {
             }
         };
         updateBackgroundPreferences();
+    }
+
+    private View createQsbView(Context context) {
+        if (Utilities.isGSAEnabled(context)
+                && LauncherPrefs.DOCK_SEARCH.get(context)
+                && LauncherPrefs.COMPACT_SEARCH_BAR.get(context)) {
+            View view = LayoutInflater.from(context).inflate(R.layout.search_container_hotseat_compact,
+                    this, false);
+            bindQsbTag(view);
+            return view;
+        }
+        if (!Utilities.showQSB(context)) {
+            return LayoutInflater.from(context).inflate(R.layout.empty_view, this, false);
+        }
+        if (DockSearchWidgetHelper.isCustomWidgetEnabled(context)) {
+            return LayoutInflater.from(context).inflate(
+                    R.layout.search_container_hotseat_widget, this, false);
+        }
+        boolean useGoogleStyle = LauncherPrefs.get(context).get(LauncherPrefs.QSB_STYLE_GOOGLE);
+        int qsbLayout = useGoogleStyle
+                ? R.layout.search_container_hotseat_google
+                : R.layout.search_container_hotseat;
+        View view = LayoutInflater.from(context).inflate(qsbLayout, this, false);
+        bindQsbTag(view);
+        return view;
+    }
+
+    private void bindQsbTag(View view) {
+        // Widget hosts already carry their own item info.
+        if (view == null || view.getTag() != null) return;
+        WorkspaceItemInfo qsbInfo = new WorkspaceItemInfo();
+        qsbInfo.id = R.id.search_container_hotseat;
+        qsbInfo.container = LauncherSettings.Favorites.CONTAINER_HOTSEAT;
+        qsbInfo.itemType = LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
+        qsbInfo.user = Process.myUserHandle();
+        qsbInfo.intent = new Intent("android.search.action.GLOBAL_SEARCH")
+                .setPackage(Utilities.GSA_PACKAGE)
+                .setComponent(new ComponentName(Utilities.GSA_PACKAGE, ""));
+        view.setTag(qsbInfo);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getTag() == null) {
+                    child.setTag(qsbInfo);
+                }
+            }
+        }
+    }
+
+    private void updateQsbAnimationChannels() {
+        if (mQsb instanceof Reorderable qsbReorderable) {
+            mQsbTranslationX = qsbReorderable.getTranslateDelegate()
+                    .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
+        } else {
+            mQsbTranslationX = null;
+        }
+        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
+        mQsbAlphaChannels.setUpdateVisibility(true);
     }
 
     /** Provides translation X for hotseat icons for the channel. */
@@ -766,6 +832,58 @@ public class Hotseat extends CellLayout implements Insettable {
     @Nullable
     public View getQsb() {
         return mQsb;
+    }
+
+    @Nullable
+    public View getQsbForAppClose() {
+        if (mQsb == null || mQsb.getVisibility() != VISIBLE) {
+            return null;
+        }
+        if (mQsb instanceof CompactSearchBar) {
+            View inner = mQsb.findViewById(R.id.compact_search_bar_inner);
+            return inner != null ? inner : mQsb;
+        }
+        if (mQsb instanceof QsbLayout) {
+            View inner = mQsb.findViewById(R.id.inner);
+            return inner != null ? inner : mQsb;
+        }
+        if (mQsb instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child instanceof QsbLayoutGoogle) {
+                    return child;
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean isQsbView(@Nullable View v) {
+        if (v == null || getQsbForAppClose() == null) return false;
+        while (v != null) {
+            if (v == mQsb) return true;
+            v = v.getParent() instanceof View parent ? parent : null;
+        }
+        return false;
+    }
+
+    public void setQsbItemInfo(ItemInfo info) {
+        if (mQsb != null) {
+            mQsb.setTag(info);
+            View target = getQsbForAppClose();
+            if (target != null) target.setTag(info);
+        }
+    }
+
+    public void playQsbSquishAnimation() {
+        View target = getQsbForAppClose();
+        if (target instanceof QsbLayoutGoogle qsbGoogle) {
+            qsbGoogle.playLandingSquishAnimation();
+        } else if (mQsb instanceof QsbLayout qsb) {
+            qsb.playLandingSquishAnimation();
+        } else if (mQsb instanceof CompactSearchBar compactBar) {
+            compactBar.playLandingSquishAnimation();
+        }
     }
 
     @Nullable

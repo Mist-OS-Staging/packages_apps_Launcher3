@@ -144,6 +144,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     private final boolean mNothing;
     private final boolean mUseIconSpringConfig;
     private final boolean mCos;
+    private final boolean mQsb;
     private long mCosStartTime;
     private float mCosDurationScale;
     private float mCosFadeProgress;
@@ -170,6 +171,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mNothing = config instanceof NothingSpringConfig;
         mUseIconSpringConfig = config instanceof IconSpringConfig;
         mCos = config instanceof CosSpringConfig;
+        mQsb = config instanceof QsbSpringConfig;
         mFrameUpdate = mCos ? this::dispatchFrameUpdate : null;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
@@ -308,6 +310,10 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         float durationScale = mUseIconSpringConfig ? OosAppCloseAnimation.DURATION_SCALE : 1f;
         xVelocityPxPerS /= durationScale;
         yVelocityPxPerS /= durationScale;
+        if (mQsb) {
+            xVelocityPxPerS *= 0.4f;
+            yVelocityPxPerS *= 0.4f;
+        }
 
         if (mCos) {
             if ((endX - startX) * xVelocityPxPerS < 0) xVelocityPxPerS *= 0.25f;
@@ -696,6 +702,23 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 RectF startRect, RectF targetRect, @Tracking int tracking) {
             this(context, deviceProfile, startRect, targetRect);
             this.tracking = tracking;
+        }
+    }
+
+    /**
+     * Softer, slightly under-damped spring used when the app closes into the search bar, so the
+     * window glides into the pill instead of snapping to it.
+     */
+    public static final class QsbSpringConfig extends NothingSpringConfig {
+        public QsbSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect, TRACKING_CENTER);
+            stiffnessX = 120f;
+            stiffnessY = 105f;
+            rectStiffness = 130f;
+            dampingX = 0.95f;
+            dampingY = 0.92f;
+            rectDamping = 1f;
         }
     }
 
