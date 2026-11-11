@@ -242,6 +242,8 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
                 mPreferenceHighlighted = savedInstanceState.getBoolean(SAVE_HIGHLIGHTED_KEY);
             }
 
+            // Migrate renamed preferences before XML defaults are persisted.
+            LauncherPrefs.getPrefs(requireContext());
             getPreferenceManager().setSharedPreferencesName(LauncherFiles.SHARED_PREFERENCES_KEY);
             setPreferencesFromResource(R.xml.launcher_home_screen_preferences, rootKey);
             addSmartspacePreferences();
@@ -454,12 +456,12 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             setQsbPrefEnabled(LauncherPrefs.COMPACT_SEARCH_BAR.getSharedPrefKey(), hasGoogleApp);
             boolean isDockSearch = LauncherPrefs.get(getContext())
                     .get(LauncherPrefs.DOCK_SEARCH);
+            setQsbPrefEnabled(LauncherPrefs.SEARCH_BAR_BLUR.getSharedPrefKey(),
+                    isDockSearch && !customWidget);
             setQsbPrefEnabled(LauncherPrefs.COMPACT_SEARCH_BAR_ACTION.getSharedPrefKey(),
                     hasGoogleApp && isDockSearch && isCompact);
             setQsbPrefEnabled(LauncherPrefs.DOCK_SEARCH_WIDGET.getSharedPrefKey(),
                     !isCompact);
-            setQsbPrefEnabled(LauncherPrefs.COMPACT_SEARCH_BAR_BLUR.getSharedPrefKey(),
-                    isDockSearch && isCompact);
             setQsbPrefEnabled(LauncherPrefs.DOCK_UNIVERSAL_SEARCH.getSharedPrefKey(),
                     isDockSearch && !isCompact && !customWidget);
 

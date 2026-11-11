@@ -21,6 +21,7 @@ public class QsbOuterDrawable extends Drawable {
     private final Paint mPaint;
     private final RectF mRect;
     private final Context mContext;
+    private boolean mBlurActive = false;
 
     public QsbOuterDrawable(Context context) {
         mContext = context;
@@ -28,10 +29,23 @@ public class QsbOuterDrawable extends Drawable {
         mRect = new RectF();
     }
 
+    public void setBlurActive(boolean blurActive) {
+        if (mBlurActive != blurActive) {
+            mBlurActive = blurActive;
+            invalidateSelf();
+        }
+    }
+
+    public boolean isBlurActive() {
+        return mBlurActive;
+    }
+
     /** Converts the 0–100 opacity preference value to an 0–255 alpha, clamped to valid range. */
     private int getBackgroundAlpha() {
         int opacity = LauncherPrefs.HOTSEAT_QSB_GOOGLE_OPACITY.get(mContext);
         opacity = Math.max(0, Math.min(100, opacity));
+        // Slightly more transparent when blurred, for a frosted glass look.
+        if (mBlurActive) opacity = Math.min(opacity, 60);
         return Math.round(opacity * 255 / 100f);
     }
 

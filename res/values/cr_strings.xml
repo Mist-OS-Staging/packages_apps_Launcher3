@@ -215,4 +215,6 @@
     <string name="hotseat_shape_title">Hotseat background shape</string>
     <string name="hotseat_shape_capsule">Capsule</string>
     <string name="hotseat_shape_rounded_square">Rounded square</string>
+    <string name="search_bar_blur_title">Search bar blur</string>
+    <string name="search_bar_blur_summary">Apply blur effect to search bar background</string>
 </resources>
