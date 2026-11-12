@@ -246,7 +246,12 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     @Override
     public void draw(Canvas canvas) {
         if (mAppearance != null && mAppearance.isBlur() && mBlurEnabled) {
+            // The canvas is offset by the text's scroll position; the blur stays with the bar.
+            int scrollX = getScrollX();
+            int scrollY = getScrollY();
+            canvas.translate(scrollX, scrollY);
             drawBackdropBlur(canvas);
+            canvas.translate(-scrollX, -scrollY);
         }
         super.draw(canvas);
     }
