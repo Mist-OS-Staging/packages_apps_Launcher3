@@ -633,4 +633,7 @@
     <dimen name="search_thumbnail_size">96dp</dimen>
     <dimen name="search_thumbnail_gap">8dp</dimen>
     <dimen name="search_thumbnail_strip_radius">14dp</dimen>
+    <item name="horizontal_spring_stiffness" format="float" type="dimen">250.0</item>
+    <item name="horizontal_spring_damping_ratio" format="float" type="dimen">0.9</item>
+    <item name="workspace_page_back_spring_stiffness" format="float" type="dimen">100.0</item>
 </resources>
