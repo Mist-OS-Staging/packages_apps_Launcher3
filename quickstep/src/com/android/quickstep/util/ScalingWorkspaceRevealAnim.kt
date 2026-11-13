@@ -216,7 +216,10 @@ class ScalingWorkspaceRevealAnim(
                 val maxBlurRadius =
                     launcher.resources.getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced)
                 val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
-                blurAnimator.interpolator = BLUR_INTERPOLATOR
+                blurAnimator.interpolator =
+                    if (isNothingAnimation) {
+                        Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
+                    } else BLUR_INTERPOLATOR
                 var lastBlurRadius = -1
                 blurAnimator.addUpdateListener {
                     val blurRadius = (maxBlurRadius * blurAnimator.animatedValue as Float).toInt()
@@ -229,7 +232,9 @@ class ScalingWorkspaceRevealAnim(
 
                 transitionConfig.setInterpolator(
                     StateAnimationConfig.ANIM_SCRIM_FADE,
-                    BLUR_INTERPOLATOR,
+                    if (isNothingAnimation) {
+                        Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
+                    } else BLUR_INTERPOLATOR,
                 )
                 launcher.workspace.stateTransitionAnimation.setScrim(
                     animation,

@@ -157,7 +157,10 @@ public class LauncherAnimationRunner extends RemoteAnimationRunnerCompat {
                 if (mWindowSpring != null) {
                     // The remote animation is finishing early (e.g. cancelled), make sure the
                     // window spring does not keep touching released surfaces.
-                    if (mWindowSpring.isRunning()) mWindowSpring.end();
+                    if (mWindowSpring.isRunning()) {
+                        if (mWindowSpring.isNothing()) mWindowSpring.interrupt();
+                        else mWindowSpring.end();
+                    }
                     if (!mAnimatorEnded && mAnimator != null && mAnimator.isStarted()) {
                         mAnimator.cancel();
                     }

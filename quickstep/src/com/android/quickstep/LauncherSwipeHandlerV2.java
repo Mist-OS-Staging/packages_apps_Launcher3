@@ -290,7 +290,7 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         }
                     });
                 }
-                floatingIconView.setAllowParallelAnimation(anim.isCos());
+                floatingIconView.setAllowParallelAnimation(anim.isCos() || anim.isNothing());
                 floatingIconView.setOnTargetChangeListener(
                         mSiblingAnimation::onTargetPositionChanged);
                 floatingIconView.setFastFinishRunnable(mSiblingAnimation::end);
@@ -353,7 +353,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 boolean nothing = isNothingAnimation();
                 boolean useIconCloseAnimation = shouldUseIconCloseAnimation();
                 boolean cos = mSiblingAnimation != null && mSiblingAnimation.isCos();
-                float iconAlpha = cos ? mSiblingAnimation.getCosFadeProgress() : nothing ? 1f
+                float iconAlpha = cos ? mSiblingAnimation.getCosFadeProgress() : nothing
+                        ? NothingAppAnimation.getIconAlpha(progress)
                         : useIconCloseAnimation ? OosAppCloseAnimation.getIconAlpha(progress)
                         : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
                 float shapeProgressStart = cos ? 0f : nothing
@@ -362,6 +363,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                         : windowAlphaThreshold;
                 floatingIconView.update(iconAlpha, currentRect, progress, shapeProgressStart,
                         radius, false, overlayAlpha);
+            }
+
+            @Override
+            public void onReverseToApp() {
+                floatingIconView.setAnimationReversed();
             }
 
             @Override
@@ -587,6 +593,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                             getWindowTargetRect(), true, true).start();
                     return;
                 }
+                if (NothingAppAnimation.isEnabled(mContainer)) {
+                    mContainer.getAppTransitionManager().getNothingWorkspaceAnimation().reveal(
+                            mSiblingAnimation, getWindowTargetRect(), true, true);
+                    return;
+                }
                 new ScalingWorkspaceRevealAnim(mContainer, mSiblingAnimation,
                         getWindowTargetRect(), true /* playAlphaReveal */,
                         true /* playBlur */).start();
@@ -606,6 +617,9 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             super.setAnimation(anim);
             if (CosAppAnimation.isEnabled(mContainer)) {
                 anim.addAnimatorListener(new CosCloseAnimation(mContainer, anim::end));
+            } else if (NothingAppAnimation.isEnabled(mContainer)) {
+                mContainer.getAppTransitionManager().getNothingWorkspaceAnimation()
+                        .trackClosingAnimation(anim);
             }
         }
 
@@ -641,6 +655,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             if (mContainer != null) {
                 if (CosAppAnimation.isEnabled(mContainer)) {
                     new CosWorkspaceRevealAnim(mContainer, null, null, true, true).start();
+                    return;
+                }
+                if (NothingAppAnimation.isEnabled(mContainer)) {
+                    mContainer.getAppTransitionManager().getNothingWorkspaceAnimation().reveal(
+                            null, null, true, true);
                     return;
                 }
                 new ScalingWorkspaceRevealAnim(
