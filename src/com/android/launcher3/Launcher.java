@@ -2590,6 +2590,8 @@ public class Launcher extends StatefulActivity<LauncherState>
      */
     public void onPageEndTransition() {}
 
+    public void onPageBeginTransition() {}
+
     /** Called to updated any prediction info by the {@link #modelCallbacks} */
     public void bindPredictedContainerInfo(PredictedContainerInfo info) { }
 

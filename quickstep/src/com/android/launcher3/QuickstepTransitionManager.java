@@ -372,6 +372,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private final boolean mCosAppAnimations;
     private NothingWorkspaceAnimation mNothingWorkspaceAnimation;
     private RectFSpringAnim mActiveNothingLaunch;
+    private AnimatorSet mActiveNothingLaunchAnimation;
     private float mNothingDrawerAlpha = Float.NaN;
 
     private final SystemUiProxy mSystemUiProxy;
@@ -458,6 +459,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
+        finishNothingAnimations();
         mDeviceProfile = dp;
     }
 
@@ -990,7 +992,15 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             public void onAnimationCancel(Animator animation) {
                 spring.interrupt();
             }
+
+            @Override
+            public void onAnimationEnd(Animator ignored) {
+                if (mActiveNothingLaunchAnimation == anim) {
+                    mActiveNothingLaunchAnimation = null;
+                }
+            }
         });
+        mActiveNothingLaunchAnimation = anim;
         // Keeps the content animations below in sync and holds the transition for at least the
         // nominal launch duration.
         anim.play(ValueAnimator.ofFloat(0f, 1f).setDuration(NothingAppAnimation.LAUNCH_DURATION_MS));
@@ -2056,8 +2066,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return mNothingWorkspaceAnimation;
     }
 
-    public void onActivityDestroyed() {
+    public void onWorkspacePageTransitionStart() {
+        if (mNothingWorkspaceAnimation != null) {
+            mNothingWorkspaceAnimation.finishReveal();
+        }
+    }
+
+    public void finishNothingAnimations() {
+        AnimatorSet animation = mActiveNothingLaunchAnimation;
         if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
+        if (animation != null) animation.cancel();
+        if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.reset();
+        mNothingDrawerAlpha = Float.NaN;
+    }
+
+    public void onActivityDestroyed() {
+        AnimatorSet animation = mActiveNothingLaunchAnimation;
+        if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
+        if (animation != null) animation.cancel();
         if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.destroy();
         mCleanupTask.executeAllAndDestroy();
         unregisterRemoteAnimations();
@@ -2329,7 +2355,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (mCosAppAnimations) {
             anim.addAnimatorListener(new CosCloseAnimation(mLauncher, anim::end));
         } else if (useNothing) {
-            getNothingWorkspaceAnimation().trackClosingAnimation(anim);
+            getNothingWorkspaceAnimation().trackClosingAnimation(anim, animation);
         }
         final int initialScrollX = mLauncher.getWorkspace().getScrollX();
         final RectF overlayRect = new RectF();

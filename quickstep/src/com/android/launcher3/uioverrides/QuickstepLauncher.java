@@ -754,11 +754,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mUnlockAnimationController.destroy();
             mUnlockAnimationController = null;
         }
-        if (!LauncherPrefs.SHOW_STATUS_BAR.get(this)) {
-            getStateManager().removeStateListener(noStatusBarStateListener);
-        }
         if (mAppTransitionManager != null) {
             mAppTransitionManager.onActivityDestroyed();
+        }
+        if (!LauncherPrefs.SHOW_STATUS_BAR.get(this)) {
+            getStateManager().removeStateListener(noStatusBarStateListener);
         }
         mAppTransitionManager = null;
 
@@ -1086,6 +1086,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (mUnlockAnimationController != null) {
             mUnlockAnimationController.cancel();
         }
+        if (mAppTransitionManager != null) {
+            mAppTransitionManager.finishNothingAnimations();
+        }
         super.onStop();
         TaskbarInteractor ti = mTaskbarInteractor;
         if (ti != null) {
@@ -1189,6 +1192,14 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mUnlockAnimationController.cancel();
         }
         return tryHandleBackKey(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public void onPageBeginTransition() {
+        super.onPageBeginTransition();
+        if (mAppTransitionManager != null) {
+            mAppTransitionManager.onWorkspacePageTransitionStart();
+        }
     }
 
     @Override
