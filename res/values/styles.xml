@@ -680,4 +680,9 @@
         <item name="qsbIconTintTertiary">@color/qsb_tertiary</item>
     </style>
 
+    <style name="TileWidgetConfigTheme" parent="@style/Theme.Material3.DynamicColors.DayNight">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowLightStatusBar">?android:attr/isLightTheme</item>
+    </style>
 </resources>
