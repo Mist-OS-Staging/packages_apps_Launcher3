@@ -2258,6 +2258,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         FloatingIconView floatingIconView = null;
         FloatingWidgetView floatingWidget = null;
         RectF targetRect = new RectF();
+        // The search bar closes with its own softer Nothing style spring, also on ColorOS.
+        final boolean isQsbTarget = launcherView != null && mLauncher.getHotseat() != null
+                && mLauncher.getHotseat().isQsbView(launcherView)
+                && (mCosAppAnimations || NothingAppAnimation.isEnabled(mLauncher));
 
         RemoteAnimationTarget runningTaskTarget = null;
         boolean isTransluscent = false;
@@ -2287,15 +2291,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     mLauncher.getTaskbarInteractor() == null
                             ? null
                             : mLauncher.getTaskbarInteractor().findMatchingAsyncView(launcherView),
-                    true /* hideOriginal */, targetRect, false /* isOpening */);
+                    !isQsbTarget /* hideOriginal */, targetRect, false /* isOpening */);
         } else {
             targetRect.set(getDefaultWindowTargetRect());
         }
 
         // The search bar closes with its own softer Nothing style spring, also on ColorOS.
-        final boolean isQsbTarget = launcherView != null && mLauncher.getHotseat() != null
-                && mLauncher.getHotseat().isQsbView(launcherView)
-                && (mCosAppAnimations || NothingAppAnimation.isEnabled(mLauncher));
         final boolean useNothing = isQsbTarget || NothingAppAnimation.isEnabled(mLauncher);
         // Nothing transitions win, the icon close spring belongs to the AOSP based ones.
         final boolean useIconSpring = !useNothing
