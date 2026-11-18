@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.remoteanimations
 
+import android.app.WindowConfiguration.WINDOWING_MODE_PINNED
 import android.graphics.Matrix
 import android.graphics.Point
 import android.graphics.Rect
@@ -56,6 +57,8 @@ constructor(
     // ColorOS transitions animate on their own frame callback, so every frame needs its own
     // transaction: a shared one can still be queued with the applier when it is written again.
     private val freshTransactions = CosAppAnimation.isEnabled(activityContext.asContext())
+    // Picture in picture windows only take part in the ColorOS transitions.
+    private val skipPinned = !freshTransactions
     private val tmpPos = Point()
     private val currentAnimTargetRectF = RectF()
     private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
@@ -82,7 +85,7 @@ constructor(
     init {
         // transfer the coordinate based on animation target.
         appTargets
-            ?.find { it.mode == RemoteAnimationTarget.MODE_CLOSING }
+            ?.find { it.mode == RemoteAnimationTarget.MODE_CLOSING && !isPinned(it) }
             ?.let {
                 val transferRect = RectF(windowStartBounds)
                 coordinateTransfer.transferRectToAnimTarget(it, transferRect, windowStartBounds)
@@ -91,6 +94,9 @@ constructor(
                 coordinateTransfer.transferRectToAnimTarget(it, transferRect, windowOriginalBounds)
             }
     }
+
+    private fun isPinned(target: RemoteAnimationTarget): Boolean =
+        skipPinned && target.windowConfiguration.windowingMode == WINDOWING_MODE_PINNED
 
     fun setWindowCornerRadius(radius: Float?) {
         windowCornerRadius = radius
@@ -111,6 +117,7 @@ constructor(
         val transaction = if (freshTransactions) SurfaceTransaction() else sharedTransaction
         for (i in appTargets.indices.reversed()) {
             val target = appTargets[i]
+            if (isPinned(target)) continue
             val builder = transaction.forSurface(target.leash)
 
             if (target.localBounds != null) {

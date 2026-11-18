@@ -109,7 +109,8 @@ public class InfoBottomSheet extends AbstractSlideInView<Launcher> implements In
         ((TextView) customIconRow.findViewById(android.R.id.summary))
                 .setText(R.string.app_info_custom_icon_summary);
         customIconRow.setOnClickListener(v -> pickCustomIcon());
-        View iconPackRow = addRow(rows, R.drawable.ic_app_info_icon_pack, R.string.icon_pack_title);
+        View iconPackRow = addRow(rows, R.drawable.ic_app_info_icon_pack,
+                R.string.app_info_icon_style_title);
         mIconPackSummary = iconPackRow.findViewById(android.R.id.summary);
         iconPackRow.setOnClickListener(v -> pickIconPack());
         View moreRow = addRow(rows, R.drawable.ic_info_no_shadow, R.string.app_info_more);
@@ -190,7 +191,7 @@ public class InfoBottomSheet extends AbstractSlideInView<Launcher> implements In
             MAIN_EXECUTOR.execute(() -> {
                 if (!isOpen() || mItemInfo != itemInfo) return;
                 new AlertDialog.Builder(mActivityContext)
-                        .setTitle(R.string.icon_pack_title)
+                        .setTitle(R.string.app_info_icon_style_title)
                         .setSingleChoiceItems(choices.labels, choices.checkedIndex,
                                 (dialog, which) -> {
                                     dialog.dismiss();

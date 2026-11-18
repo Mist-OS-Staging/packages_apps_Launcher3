@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** The icon packs that can provide the icon of one app, for the per app icon pack picker. */
+/** The icon styles and icon packs that can provide the icon of one app, for the per app picker. */
 final class IconPackChoices {
     final CharSequence[] labels;
     final String[] values;
@@ -42,30 +42,35 @@ final class IconPackChoices {
         this.checkedIndex = checkedIndex;
     }
 
-    /** Lists the icon packs with an icon for {@code key}, after a "Default" entry. */
+    /**
+     * Lists the launcher setting, the system and the themed icon of the app, then the icon packs
+     * with an icon for {@code key}.
+     */
     @WorkerThread
     static IconPackChoices load(Context context, ComponentKey key) {
         IconPackManager ipm = IconPackManager.get(context);
+        String current = IconDatabase.getSelectionForComponent(context, key);
         Map<String, CharSequence> packs = ipm.getProviderNames();
-        packs.keySet().removeIf(pkg -> !ipm.packContainsActivity(pkg, key.componentName));
-        String globalPack = IconDatabase.getGlobal(context);
+        packs.keySet().removeIf(pkg -> !pkg.equals(current)
+                && !ipm.packContainsActivity(pkg, key.componentName));
 
         List<Map.Entry<String, CharSequence>> sorted = new ArrayList<>(packs.entrySet());
         sorted.sort((a, b) -> a.getValue().toString().compareToIgnoreCase(
                 b.getValue().toString()));
 
-        CharSequence[] labels = new CharSequence[sorted.size() + 1];
+        CharSequence[] labels = new CharSequence[sorted.size() + 3];
         String[] values = new String[labels.length];
-        // "Default" follows the global icon pack, unless that pack has an icon for this app: then
-        // it explicitly selects the system icon.
-        labels[0] = context.getString(R.string.icon_pack_default_label);
-        values[0] = packs.containsKey(globalPack) ? IconDatabase.VALUE_DEFAULT : globalPack;
+        labels[0] = context.getString(R.string.app_info_icon_style_global);
+        values[0] = IconDatabase.VALUE_GLOBAL;
+        labels[1] = context.getString(R.string.icon_pack_default_label);
+        values[1] = IconDatabase.VALUE_DEFAULT;
+        labels[2] = context.getString(R.string.app_info_icon_style_themed);
+        values[2] = IconDatabase.VALUE_THEMED;
         for (int i = 0; i < sorted.size(); i++) {
-            labels[i + 1] = sorted.get(i).getValue();
-            values[i + 1] = sorted.get(i).getKey();
+            labels[i + 3] = sorted.get(i).getValue();
+            values[i + 3] = sorted.get(i).getKey();
         }
 
-        String current = IconDatabase.getByComponent(context, key);
         int checked = 0;
         for (int i = 0; i < values.length; i++) {
             if (values[i].equals(current)) {
@@ -78,21 +83,22 @@ final class IconPackChoices {
 
     /** Applies the choice at {@code index} to {@code key} and reloads its icon. */
     void apply(Context context, ComponentKey key, int index) {
-        String value = values[index];
-        if (value.equals(IconDatabase.getGlobal(context))) {
-            IconDatabase.resetForComponent(context, key);
-        } else {
-            IconDatabase.setForComponent(context, key, value);
-        }
+        IconDatabase.setForComponent(context, key, values[index]);
         AppReloader.get(context).reload(key);
     }
 
-    /** Returns the label of the icon pack currently used for {@code key}. */
+    /** Returns the label of the icon style or icon pack currently selected for {@code key}. */
     @WorkerThread
     static CharSequence currentLabel(Context context, ComponentKey key) {
-        String pkg = IconDatabase.getByComponent(context, key);
-        CharSequence label = pkg.isEmpty()
-                ? null : IconPackManager.get(context).getProviderNames().get(pkg);
+        String selection = IconDatabase.getSelectionForComponent(context, key);
+        if (IconDatabase.VALUE_GLOBAL.equals(selection)) {
+            return context.getString(R.string.app_info_icon_style_global);
+        }
+        if (IconDatabase.VALUE_THEMED.equals(selection)) {
+            return context.getString(R.string.app_info_icon_style_themed);
+        }
+        CharSequence label = selection.isEmpty()
+                ? null : IconPackManager.get(context).getProviderNames().get(selection);
         return label != null ? label : context.getString(R.string.icon_pack_default_label);
     }
 }

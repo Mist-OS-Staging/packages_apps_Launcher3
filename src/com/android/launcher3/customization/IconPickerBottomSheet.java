@@ -167,7 +167,7 @@ public class IconPickerBottomSheet extends AbstractSlideInView<Launcher> {
                 mCurrentPackRes = finalPackRes;
                 mRecyclerView.setLayoutManager(new GridLayoutManager(context, GRID_COLUMNS));
                 mRecyclerView.setAdapter(new IconGridAdapter(entries, finalPackRes,
-                        this::onIconPicked));
+                        packPackage, this::onIconPicked));
             });
         });
     }
@@ -195,7 +195,7 @@ public class IconPickerBottomSheet extends AbstractSlideInView<Launcher> {
             }
         }
         mRecyclerView.setAdapter(new IconGridAdapter(filtered, mCurrentPackRes,
-                this::onIconPicked));
+                mCurrentPackPackage, this::onIconPicked));
     }
 
     private void onIconPicked(IconPack.IconEntry entry) {
@@ -285,11 +285,13 @@ public class IconPickerBottomSheet extends AbstractSlideInView<Launcher> {
         private final List<IconPack.IconEntry> mEntries;
         private final OnIconClick mListener;
         private final Resources mPackRes;
+        private final String mPackPackage;
 
-        IconGridAdapter(List<IconPack.IconEntry> entries, Resources packRes,
+        IconGridAdapter(List<IconPack.IconEntry> entries, Resources packRes, String packPackage,
                 OnIconClick listener) {
             mEntries = entries;
             mPackRes = packRes;
+            mPackPackage = packPackage;
             mListener = listener;
         }
 
@@ -315,6 +317,8 @@ public class IconPickerBottomSheet extends AbstractSlideInView<Launcher> {
                 } catch (Resources.NotFoundException ignored) {
                 }
             }
+            d = IconPackManager.get(holder.image.getContext()).applyThemedColors(
+                    holder.image.getContext(), mPackPackage, d);
             holder.image.setImageDrawable(d);
             holder.image.setContentDescription(entry.drawableName);
             holder.itemView.setOnClickListener(v -> mListener.onClick(entry));

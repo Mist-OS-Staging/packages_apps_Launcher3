@@ -20,6 +20,7 @@ import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW;
+import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.app.role.RoleManager.ROLE_HOME;
 import static android.provider.Settings.Secure.LAUNCHER_TASKBAR_EDUCATION_SHOWING;
 import static android.view.RemoteAnimationTarget.MODE_CLOSING;
@@ -766,7 +767,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         AnimatedSurfaces openingSurfaces = AnimatedSurfaces.from(appSurfaces,
                 wallpaperSurfaces, nonAppSurfaces, AnimatedSurface.Mode.OPENING);
-        final AnimatedSurface openingSurface = openingSurfaces.getFirstAppSurface();
+        final AnimatedSurface nothingOpening = getOpeningAppSurface(appSurfaces);
+        final AnimatedSurface openingSurface = nothingOpening != null
+                ? nothingOpening : openingSurfaces.getFirstAppSurface();
         final Rect windowBounds = getWindowTargetBounds(appSurfaces, 0 /* rotationChange */);
         final boolean translucent = areAllSurfacesTranslucent(appSurfaces);
 
@@ -1028,12 +1031,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     private Rect getWindowTargetBounds(@NonNull AnimatedSurface[] appSurfaces,
             int rotationChange) {
-        AnimatedSurface surface = null;
-        for (AnimatedSurface s : appSurfaces) {
-            if (!AnimatedSurfaceUtils.isOpening(s)) continue;
-            surface = s;
-            break;
-        }
+        AnimatedSurface surface = getOpeningAppSurface(appSurfaces);
         final int widthPx = mDeviceProfile.getDeviceProperties().getWidthPx();
         final int heightPx = mDeviceProfile.getDeviceProperties().getHeightPx();
         if (surface == null) return new Rect(0, 0, widthPx, heightPx);
@@ -1054,6 +1052,21 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
         }
         return bounds;
+    }
+
+    /**
+     * Returns the opening app of a launch. Picture in picture windows are not animated with the
+     * Nothing transitions.
+     */
+    @Nullable
+    private AnimatedSurface getOpeningAppSurface(@NonNull AnimatedSurface[] appSurfaces) {
+        for (AnimatedSurface s : appSurfaces) {
+            if (AnimatedSurfaceUtils.isOpening(s) && (mCosAppAnimations
+                    || s.windowConfiguration.getWindowingMode() != WINDOWING_MODE_PINNED)) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** Dump debug logs to bug report. */
@@ -2054,9 +2067,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     public void interruptNothingLaunch() {
-        if (!mCosAppAnimations && mActiveNothingLaunch != null) {
-            mActiveNothingLaunch.interrupt();
-        }
+        if (mCosAppAnimations) return;
+        RectFSpringAnim spring = mActiveNothingLaunch;
+        AnimatorSet animation = mActiveNothingLaunchAnimation;
+        if (spring != null) spring.interrupt();
+        if (animation != null) animation.cancel();
     }
 
     public NothingWorkspaceAnimation getNothingWorkspaceAnimation() {
@@ -3011,12 +3026,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         private void applyAnimation(BackAnimState state,
                 LauncherAnimationRunner.AnimationResult result) {
-            if (mCosAppAnimations) {
-                mBackAnimState = state;
-                state.addOnAnimCompleteCallback(() -> {
-                    if (mBackAnimState == state) mBackAnimState = null;
-                });
-            }
+            mBackAnimState = state;
+            state.addOnAnimCompleteCallback(() -> {
+                if (mBackAnimState == state) mBackAnimState = null;
+            });
             state.applyToAnimationResult(result, mLauncher);
         }
 
@@ -3081,7 +3094,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final boolean skipFirstFrame;
             RectFSpringAnim windowSpring = null;
             if (!launchingFromRecents && NothingAppAnimation.isEnabled(mLauncher)
-                    && getRotationChange(appSurfaces) == 0) {
+                    && getRotationChange(appSurfaces) == 0
+                    && getOpeningAppSurface(appSurfaces) != null) {
                 if (mNothingAnimation != null) mNothingAnimation.cancel();
                 if (mNothingSpring != null) mNothingSpring.interrupt();
                 final RectFSpringAnim spring = composeNothingLaunchAnimator(anim, mV, appSurfaces,

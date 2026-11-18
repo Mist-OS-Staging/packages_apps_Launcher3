@@ -26,6 +26,7 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.UserHandle;
 
+import com.android.launcher3.customization.IconDatabase;
 import com.android.launcher3.icons.clock.CustomClock;
 import com.android.launcher3.util.ComponentKey;
 
@@ -43,12 +44,14 @@ public final class IconPackIcons {
             IconResolver.DefaultDrawableProvider fallback) {
         ComponentKey key = new ComponentKey(info.getComponentName(),
                 UserHandle.getUserHandleForUid(info.applicationInfo.uid));
-        IconResolver resolver = IconPackManager.get(context).resolve(key);
+        IconPackManager manager = IconPackManager.get(context);
+        IconResolver resolver = manager.resolve(key);
         Drawable icon = resolver == null ? null : resolver.getIcon(iconDpi, fallback);
         if (icon != null && resolver.isClock()) {
             Drawable clock = CustomClock.getClock(icon, resolver.clockData());
             if (clock != null) icon = clock;
         }
+        icon = manager.applyThemedColors(context, IconDatabase.getByComponent(context, key), icon);
         if (icon == null) {
             return fallback.get();
         }

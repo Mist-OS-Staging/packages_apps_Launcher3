@@ -36,6 +36,7 @@ import com.android.launcher3.icons.CacheableShortcutInfo.Companion.getIcon
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.icons.LauncherIcons
+import com.android.launcher3.icons.PerAppIconThemeController
 import com.android.launcher3.icons.cache.CacheLookupFlag
 import com.android.launcher3.icons.cache.CachedObjectCachingLogic.loadFullResIcon
 import com.android.launcher3.model.data.ItemInfo
@@ -71,6 +72,13 @@ constructor(
     @SuppressLint("UseCompatLoadingForDrawables")
     @WorkerThread
     fun getFullDrawable(info: ItemInfo, width: Int, height: Int, useTheme: Boolean): Result? {
+        val useTheme =
+            if (info is ItemInfoWithIcon) {
+                (info.resolveIconCreationFlags(context, if (useTheme) BitmapInfo.FLAG_THEMED else 0) and
+                    BitmapInfo.FLAG_THEMED) != 0
+            } else {
+                useTheme
+            }
         var mainIcon: Drawable? = null
 
         var badge: Drawable? = null
@@ -139,7 +147,7 @@ constructor(
 
         // Inject theme icon drawable
         if (Utilities.ATLEAST_T && useTheme) {
-            val themeController = themeManager.themeController
+            val themeController = PerAppIconThemeController.getThemedController(themeManager)
             if (themeController != null) {
                 result =
                     themeController.createThemedAdaptiveIcon(

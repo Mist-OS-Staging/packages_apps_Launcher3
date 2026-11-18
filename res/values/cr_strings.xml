@@ -225,4 +225,7 @@
     <string name="hotseat_shape_rounded_square">Rounded square</string>
     <string name="search_bar_blur_title">Search bar blur</string>
     <string name="search_bar_blur_summary">Apply blur effect to search bar background</string>
+    <string name="app_info_icon_style_title">Icon style</string>
+    <string name="app_info_icon_style_global">Use launcher setting</string>
+    <string name="app_info_icon_style_themed">Themed</string>
 </resources>

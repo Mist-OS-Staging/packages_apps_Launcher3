@@ -36,10 +36,12 @@ import androidx.annotation.VisibleForTesting
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
 import com.android.launcher3.Utilities
 import com.android.launcher3.Utilities.ATLEAST_V
 import com.android.launcher3.dagger.ApplicationContext
+import com.android.launcher3.customization.IconDatabase
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.homescreenfiles.HomeScreenFilesCachingLogic
 import com.android.launcher3.homescreenfiles.HomeScreenFilesCachingLogic.getComponent
@@ -209,6 +211,23 @@ constructor(
         }
     }
 
+    /** Loads the themed icon of apps that use the themed icon style, whatever the launcher uses. */
+    private fun getLookupFlagForIconStyle(
+        info: ItemInfoWithIcon,
+        lookupFlag: CacheLookupFlag,
+    ): CacheLookupFlag {
+        val component = info.targetComponent
+        return if (
+            info.itemType == ITEM_TYPE_APPLICATION &&
+                component != null &&
+                IconDatabase.shouldUseThemedIcon(context, ComponentKey(component, info.user), false)
+        ) {
+            lookupFlag.withThemeIcon()
+        } else {
+            lookupFlag
+        }
+    }
+
     /** Updates {@param application} only if a valid entry is found. */
     @Synchronized
     fun updateTitleAndIcon(application: AppInfo) {
@@ -218,7 +237,7 @@ constructor(
                 application.user,
                 { null },
                 LauncherActivityCachingLogic,
-                application.matchingLookupFlag,
+                getLookupFlagForIconStyle(application, application.matchingLookupFlag),
             )
         applyCacheEntry(entry, application)
     }
@@ -390,7 +409,7 @@ constructor(
                 infoInOut.user,
                 activityInfoProvider,
                 LauncherActivityCachingLogic,
-                lookupFlag,
+                getLookupFlagForIconStyle(infoInOut, lookupFlag),
             )
         applyCacheEntry(entry, infoInOut)
     }
@@ -444,7 +463,9 @@ constructor(
                     false
                 } else true
             }
-            .groupBy { BulkLookupKey(it.itemInfo.user, it.lookupFlag) }
+            .groupBy {
+                BulkLookupKey(it.itemInfo.user, getLookupFlagForIconStyle(it.itemInfo, it.lookupFlag))
+            }
             .forEach { (bulkLookupKey, sectionRequestInfos) ->
                 Trace.beginSection("loadIconSubsectionInBulk")
                 loadIconSubsection(bulkLookupKey, sectionRequestInfos)
@@ -524,7 +545,7 @@ constructor(
                         lai,
                         entry,
                         LauncherActivityCachingLogic,
-                        iconRequestInfo.lookupFlag.withUsePackageIcon(false),
+                        sectionKey.lookupFlag.withUsePackageIcon(false),
                         usePackageTitle = loadFallbackTitle,
                         cn,
                         sectionKey.user,
