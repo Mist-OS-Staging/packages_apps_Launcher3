@@ -22,7 +22,7 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
 
     private lateinit var saved: CustomIconShape
     private lateinit var draft: CustomIconShape
-    private lateinit var preview: Preference
+    private lateinit var preview: IconShapeHeaderPreference
     private lateinit var apply: Preference
     private val sizePreferences = mutableMapOf<String, SeekBarPreference>()
     private val stylePreferences = mutableMapOf<String, ListPreference>()
@@ -34,13 +34,7 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
             CustomIconShape.parse(savedInstanceState?.getString(STATE_DRAFT)) ?: saved
         val screen = preferenceManager.createPreferenceScreen(context)
 
-        preview =
-            Preference(context).apply {
-                key = KEY_PREVIEW
-                isPersistent = false
-                isSelectable = false
-                setTitle(R.string.icon_shape_custom_title)
-            }
+        preview = IconShapeHeaderPreference(context)
         screen.addPreference(preview)
         CORNERS.forEach { addCorner(context, screen, it) }
         apply =
@@ -117,7 +111,7 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
     }
 
     private fun refresh() {
-        preview.icon = IconShapePreviewDrawable(preferenceManager.context, draft.pathString)
+        preview.showPath(draft.pathString)
         apply.isEnabled = draft != saved
     }
 
@@ -137,7 +131,6 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
 
     private companion object {
         const val STATE_DRAFT = "icon_shape_draft"
-        const val KEY_PREVIEW = "pref_icon_shape_preview"
         const val KEY_APPLY = "pref_icon_shape_apply"
         const val STYLE_SUFFIX = "_style"
         const val SIZE_SUFFIX = "_size"

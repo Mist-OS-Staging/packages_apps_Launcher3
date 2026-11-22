@@ -11,6 +11,7 @@ import androidx.preference.Preference
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.graphics.ThemeManager.Companion.PREF_ICON_SHAPE
+import com.android.launcher3.icons.pack.RadioHeaderPreference
 import com.android.launcher3.icons.pack.RadioSettingsFragment
 import com.android.settingslib.widget.SelectorWithWidgetPreference
 
@@ -49,6 +50,9 @@ class IconShapeSettingsFragment : RadioSettingsFragment() {
             if (hasCustom) R.string.icon_shape_custom_edit else R.string.icon_shape_custom_create
         )
     }
+
+    override fun getHeader(context: Context): RadioHeaderPreference =
+        IconShapeHeaderPreference(context)
 
     override fun getPreferences(context: Context): List<SelectorWithWidgetPreference> {
         val current = IconShapeSettingsActivity.currentShape(context)?.key.orEmpty()
