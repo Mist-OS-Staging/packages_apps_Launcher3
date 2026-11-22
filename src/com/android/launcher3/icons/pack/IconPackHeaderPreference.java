@@ -67,6 +67,7 @@ public class IconPackHeaderPreference extends RadioHeaderPreference {
     @Override
     public void onBindViewHolder(PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
+        bindWallpaperBackdrop(holder);
         mIcons = new ImageView[] {
             (ImageView) holder.findViewById(R.id.pref_icon_a),
             (ImageView) holder.findViewById(R.id.pref_icon_b),

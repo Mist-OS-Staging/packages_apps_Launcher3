@@ -42,6 +42,7 @@ class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(contex
 
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
+        bindWallpaperBackdrop(holder)
         icons = ICON_IDS.map { holder.findViewById(it) as? ImageView }
         showCurrent()
     }
