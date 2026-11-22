@@ -71,4 +71,8 @@
     <!-- App launch blur -->
     <string name="pref_app_launch_blur_title">App launch/close blur</string>
     <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
+    <string name="diamond_shape_title">Diamond</string>
+    <string name="egg_shape_title">Egg</string>
+    <string name="very_sunny_shape_title">Very sunny</string>
+    <string name="complex_clover_shape_title">Complex clover</string>
 </resources>
