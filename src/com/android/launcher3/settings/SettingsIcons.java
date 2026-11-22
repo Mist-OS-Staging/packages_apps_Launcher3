@@ -50,6 +50,7 @@ import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.settings.preferences.ColorPreference;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.util.SafeCloseable;
+import com.android.launcher3.shapes.IconShapeSettingsActivity;
 import com.android.launcher3.util.SettingsCache;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
@@ -63,6 +64,7 @@ public class SettingsIcons extends ExpressiveSettingsActivity
     public static final String FIXED_LANDSCAPE_MODE = "pref_fixed_landscape_mode";
 
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
+    private static final String ICON_SHAPE_PREFERENCE_KEY = "pref_icon_shape";
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
     public static final String EXTRA_FRAGMENT_HIGHLIGHT_KEY = ":settings:fragment_args_key";
@@ -311,6 +313,9 @@ public class SettingsIcons extends ExpressiveSettingsActivity
             switch (key) {
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
                     return BuildConfig.NOTIFICATION_DOTS_ENABLED;
+                case ICON_SHAPE_PREFERENCE_KEY:
+                    setupIconShapePreference(preference);
+                    return true;
                 case KEY_THEMED_ICONS:
                     setupThemedIconsSwitch(preference);
                     return true;
@@ -339,6 +344,11 @@ public class SettingsIcons extends ExpressiveSettingsActivity
             Preference iconPack = findPreference(IconDatabase.KEY_ICON_PACK);
             if (iconPack != null) {
                 iconPack.setSummary(IconDatabase.getGlobalLabel(requireContext()));
+            }
+            Preference iconShape = findPreference(ICON_SHAPE_PREFERENCE_KEY);
+            if (iconShape != null) {
+                iconShape.setSummary(
+                        IconShapeSettingsActivity.getCurrentShapeLabel(requireContext()));
             }
 
             if (isAdded() && !mPreferenceHighlighted) {
@@ -394,6 +404,14 @@ public class SettingsIcons extends ExpressiveSettingsActivity
             return position >= 0 ? new PreferenceHighlighter(
                     list, position, screen.findPreference(mHighLightKey))
                     : null;
+        }
+
+        private void setupIconShapePreference(Preference preference) {
+            preference.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(getContext()));
+            preference.setOnPreferenceClickListener(p -> {
+                startActivity(new Intent(getContext(), IconShapeSettingsActivity.class));
+                return true;
+            });
         }
 
         private void setupThemedIconsSwitch(Preference preference) {

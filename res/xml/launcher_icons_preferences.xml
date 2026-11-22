@@ -14,6 +14,11 @@
             android:targetClass="com.android.launcher3.icons.pack.IconPackSettingsActivity" />
     </Preference>
 
+    <Preference
+        android:key="pref_icon_shape"
+        android:title="@string/icon_shape_title"
+        android:persistent="false" />
+
     <com.android.launcher3.settings.NotificationDotsPreference
         android:key="pref_icon_badging"
         android:title="@string/notification_dots_title"

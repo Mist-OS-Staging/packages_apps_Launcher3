@@ -228,4 +228,6 @@
     <string name="app_info_icon_style_title">Icon style</string>
     <string name="app_info_icon_style_global">Use launcher setting</string>
     <string name="app_info_icon_style_themed">Themed</string>
+    <string name="icon_shape_title">Icon shape</string>
+    <string name="icon_shape_default_label">System default</string>
 </resources>
