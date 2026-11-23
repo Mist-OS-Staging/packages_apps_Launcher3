@@ -32,6 +32,7 @@ import android.util.Log;
 
 import com.android.internal.util.mist.Utils;
 import com.android.launcher3.R;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.customization.IconDatabase;
 import com.android.launcher3.dagger.ApplicationContext;
@@ -95,7 +96,9 @@ public class LauncherIconProvider extends IconProvider {
         mSystemState = mSystemState.withTheme(
                 mThemeManager.getIconState().getThemeCode(),
                 mThemeManager.getIconState().isCircle())
-                .withAdditionalValues("per-app-icon-style-v2");
+                .withAdditionalValues("per-app-icon-style-v2",
+                        "reshape-pack=" + LauncherPrefs.get(mContext)
+                                .get(ThemeManager.PREF_RESHAPE_PACK_ICONS));
     }
 
     private Map<String, ThemeData> getThemedIconMap() {

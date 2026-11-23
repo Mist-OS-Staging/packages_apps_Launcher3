@@ -14,6 +14,13 @@
             android:targetClass="com.android.launcher3.icons.pack.IconPackSettingsActivity" />
     </Preference>
 
+    <SwitchPreferenceCompat
+        android:key="icon_shape_reshape_pack_icons"
+        android:title="@string/icon_shape_reshape_pack_title"
+        android:summary="@string/icon_shape_reshape_pack_summary"
+        android:persistent="true"
+        android:defaultValue="false" />
+
     <Preference
         android:key="pref_icon_shape"
         android:title="@string/icon_shape_title"

@@ -10,6 +10,7 @@ import static com.android.launcher3.InvariantDeviceProfile.TYPE_TABLET;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.database.ContentObserver;
@@ -41,6 +42,7 @@ import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherFiles;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.customization.IconDatabase;
 import com.android.launcher3.icons.ThemedIconSettings;
@@ -53,6 +55,7 @@ import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.shapes.IconShapeSettingsActivity;
 import com.android.launcher3.shapes.ShapeTarget;
+import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.util.SettingsCache;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
@@ -351,15 +354,18 @@ public class SettingsIcons extends ExpressiveSettingsActivity
             if (iconPack != null) {
                 iconPack.setSummary(IconDatabase.getGlobalLabel(requireContext()));
             }
+            Preference reshapePack = findPreference(ThemeManager.PREF_RESHAPE_PACK_ICONS.getSharedPrefKey());
+            if (reshapePack != null) {
+                reshapePack.setEnabled(!IconDatabase.VALUE_DEFAULT.equals(
+                        IconDatabase.getGlobal(requireContext())));
+            }
             Preference iconShape = findPreference(ICON_SHAPE_PREFERENCE_KEY);
             if (iconShape != null) {
-                iconShape.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(
-                        requireContext(), ShapeTarget.ICON));
+                setupShapePreference(iconShape, ShapeTarget.ICON);
             }
             Preference folderShape = findPreference(FOLDER_SHAPE_PREFERENCE_KEY);
             if (folderShape != null) {
-                folderShape.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(
-                        requireContext(), ShapeTarget.FOLDER));
+                setupShapePreference(folderShape, ShapeTarget.FOLDER);
             }
 
             if (isAdded() && !mPreferenceHighlighted) {
@@ -418,7 +424,14 @@ public class SettingsIcons extends ExpressiveSettingsActivity
         }
 
         private void setupShapePreference(Preference preference, ShapeTarget target) {
-            preference.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(getContext(), target));
+            Context context = getContext();
+            boolean blockedByIconPack = target == ShapeTarget.ICON
+                    && !IconDatabase.VALUE_DEFAULT.equals(IconDatabase.getGlobal(context))
+                    && !LauncherPrefs.get(context).get(ThemeManager.PREF_RESHAPE_PACK_ICONS);
+            preference.setEnabled(!blockedByIconPack);
+            preference.setSummary(blockedByIconPack
+                    ? context.getString(R.string.icon_shape_unavailable_pack_summary)
+                    : IconShapeSettingsActivity.getCurrentShapeLabel(context, target));
             preference.setOnPreferenceClickListener(p -> {
                 startActivity(IconShapeSettingsActivity.createIntent(getContext(), target));
                 return true;

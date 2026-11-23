@@ -153,6 +153,7 @@ public class InvariantDeviceProfile {
     public int[] numFolderColumns;
     public float[] iconSize;
     public float[] iconTextSize;
+    public boolean reshapePackIcons;
     public int iconBitmapSize;
     public int fillResIconDpi;
     public @DeviceType int deviceType;
@@ -323,17 +324,18 @@ public class InvariantDeviceProfile {
                     DOCK_SEARCH.getSharedPrefKey().equals(key) ||
                     HOTSEAT_QSB_HEIGHT.getSharedPrefKey().equals(key) ||
                     SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key) ||
+                    ThemeManager.PREF_RESHAPE_PACK_ICONS.getSharedPrefKey().equals(key) ||
                     LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key)) {
                 onConfigChanged();
             }
         };
         prefs.addListener(prefListener, FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE,
                 SHOW_HOTSEAT_QSB, DOCK_SEARCH, HOTSEAT_QSB_HEIGHT,
-                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT);
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT, ThemeManager.PREF_RESHAPE_PACK_ICONS);
         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
                 FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE, SHOW_HOTSEAT_QSB,
                 DOCK_SEARCH, HOTSEAT_QSB_HEIGHT,
-                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT));
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT, ThemeManager.PREF_RESHAPE_PACK_ICONS));
 
         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
                 mMainExecutor, i -> onConfigChanged());
@@ -444,6 +446,8 @@ public class InvariantDeviceProfile {
         for (int i = 1; i < iconSize.length; i++) {
             maxIconSize = Math.max(maxIconSize, iconSize[i]);
         }
+        reshapePackIcons = mPrefs.get(ThemeManager.PREF_RESHAPE_PACK_ICONS);
+
         iconBitmapSize = ResourceUtils.pxFromDp(maxIconSize, metrics);
         iconPack = mPrefs.get(ICON_PACK);
 
@@ -565,8 +569,8 @@ public class InvariantDeviceProfile {
     private Object[] toModelState() {
         return new Object[]{
                 numColumns, numRows, numSearchContainerColumns, numDatabaseHotseatIcons,
-                iconPack, iconBitmapSize, fillResIconDpi, numDatabaseAllAppsColumns, dbFile,
-                mLocale};
+                iconPack, reshapePackIcons, iconBitmapSize, fillResIconDpi, numDatabaseAllAppsColumns,
+                dbFile, mLocale};
     }
 
     /** Updates IDP using the provided context. Notifies listeners of change. */

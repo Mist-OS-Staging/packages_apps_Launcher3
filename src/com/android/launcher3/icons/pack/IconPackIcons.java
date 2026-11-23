@@ -26,7 +26,10 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.UserHandle;
 
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.icons.PackIconWrapper;
 import com.android.launcher3.icons.clock.CustomClock;
 import com.android.launcher3.util.ComponentKey;
 
@@ -46,7 +49,11 @@ public final class IconPackIcons {
                 UserHandle.getUserHandleForUid(info.applicationInfo.uid));
         IconPackManager manager = IconPackManager.get(context);
         IconResolver resolver = manager.resolve(key);
-        Drawable icon = resolver == null ? null : resolver.getIcon(iconDpi, fallback);
+        boolean[] usedFallback = {false};
+        Drawable icon = resolver == null ? null : resolver.getIcon(iconDpi, () -> {
+            usedFallback[0] = true;
+            return fallback.get();
+        });
         if (icon != null && resolver.isClock()) {
             Drawable clock = CustomClock.getClock(icon, resolver.clockData());
             if (clock != null) icon = clock;
@@ -56,6 +63,11 @@ public final class IconPackIcons {
             return fallback.get();
         }
         if (!(icon instanceof AdaptiveIconDrawable)) {
+            if (!usedFallback[0]
+                    && !IconDatabase.VALUE_DEFAULT.equals(IconDatabase.getByComponent(context, key))
+                    && LauncherPrefs.get(context).get(ThemeManager.PREF_RESHAPE_PACK_ICONS)) {
+                return PackIconWrapper.wrap(icon);
+            }
             // Icon pack icons bring their own shape, do not wrap them in the theme shape.
             icon.setChangingConfigurations(icon.getChangingConfigurations() | CONFIG_HINT_NO_WRAP);
         }
