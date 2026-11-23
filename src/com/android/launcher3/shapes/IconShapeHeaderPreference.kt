@@ -127,7 +127,7 @@ class IconShapeHeaderPreference(context: Context, private val target: ShapeTarge
             app.bitmap.newIcon(context, flags, if (app.supportsCustomShapes(flags)) shape else null)
         }
         val folderShape =
-            if (isFolder || ShapeTarget.FOLDER.shapePref.get(context).isEmpty()) {
+            if (isFolder || IconShapeSettingsActivity.currentShape(context, ShapeTarget.FOLDER) == null) {
                 pickBestShape(path)
             } else {
                 theme.folderShape
@@ -158,10 +158,7 @@ class IconShapeHeaderPreference(context: Context, private val target: ShapeTarge
         @JvmStatic
         fun defaultPath(context: Context, target: ShapeTarget): String {
             if (target == ShapeTarget.ICON) return ""
-            val icon = IconShapeSettingsActivity.currentShape(context)
-            if (icon?.key == CustomIconShape.KEY) return icon.pathString
-            val corner = ShapeCorner(CornerStyle.ROUND, icon?.folderRadiusRatio ?: 1f)
-            return ShapePathBuilder.fromCorners(corner, corner, corner, corner)
+            return ThemeManager.INSTANCE.get(context).iconState.iconMask
         }
 
         private val ICON_IDS =
