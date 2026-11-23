@@ -28,7 +28,8 @@ import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 
 /** Shows a few of the installed apps in the shape that is selected in the list below. */
-class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(context) {
+class IconShapeHeaderPreference(context: Context, private val target: ShapeTarget) :
+    RadioHeaderPreference(context) {
 
     private var icons: List<ImageView?> = emptyList()
     private var generation = 0
@@ -82,11 +83,13 @@ class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(contex
     }
 
     private fun pathOf(context: Context, key: String?): String {
-        if (key == null) return IconShapeSettingsActivity.currentShape(context)?.pathString.orEmpty()
-        if (key == CustomIconShape.KEY) {
-            return CustomIconShape.fromPrefs(LauncherPrefs.get(context))?.pathString.orEmpty()
-        }
-        return ShapesProvider.iconShapes.firstOrNull { it.key == key }?.pathString.orEmpty()
+        val shape =
+            when (key) {
+                null -> IconShapeSettingsActivity.currentShape(context, target)
+                CustomIconShape.KEY -> target.customShape(LauncherPrefs.get(context))?.toModel()
+                else -> ShapesProvider.iconShapes.firstOrNull { it.key == key }
+            }
+        return shape?.pathString ?: defaultPath(context, target)
     }
 
     private fun loadPreviewIcons(context: Context, path: String): List<Drawable> {
@@ -95,12 +98,13 @@ class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(contex
         val theme = ThemeManager.INSTANCE.get(context)
         val cache = LauncherAppState.getInstance(context).iconCache
         val flag = DEFAULT_LOOKUP_FLAG.withUseLowRes(false).withThemeIcon(theme.isIconThemeEnabled)
+        val isFolder = target == ShapeTarget.FOLDER
         val apps =
             launcherApps
                 .getActivityList(null, user)
                 .distinctBy { it.componentName.packageName }
                 .sortedBy { it.label.toString().lowercase() }
-                .take(ICON_IDS.size)
+                .take(PREVIEW_APPS)
                 .map { activity ->
                     AppInfo(context, activity, user).also {
                         cache.getTitleAndIcon(it, activity, flag)
@@ -108,8 +112,13 @@ class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(contex
                 }
         if (apps.isEmpty()) return emptyList()
         val size = InvariantDeviceProfile.INSTANCE.get(context).iconBitmapSize
-        val shape = GraphicsUtils.generateIconShape(size, pickBestShape(path).getPath(size.toFloat()))
-        return apps.map { app ->
+        val shape =
+            if (isFolder) {
+                theme.iconShapeData.value
+            } else {
+                GraphicsUtils.generateIconShape(size, pickBestShape(path).getPath(size.toFloat()))
+            }
+        val icons = apps.map { app ->
             val flags =
                 app.resolveIconCreationFlags(
                     context,
@@ -117,11 +126,45 @@ class IconShapeHeaderPreference(context: Context) : RadioHeaderPreference(contex
                 )
             app.bitmap.newIcon(context, flags, if (app.supportsCustomShapes(flags)) shape else null)
         }
+        val folderShape =
+            if (isFolder || ShapeTarget.FOLDER.shapePref.get(context).isEmpty()) {
+                pickBestShape(path)
+            } else {
+                theme.folderShape
+            }
+        val folderColor =
+            context.getColor(
+                if (context.resources.configuration.isNightModeActive) R.color.folder_preview_dark
+                else R.color.folder_preview_light
+            )
+        val folders =
+            List(FOLDER_COUNT) { index ->
+                FolderPreviewDrawable(
+                    folderShape,
+                    icons.drop(FOLDER_COUNT + index * 4).take(4),
+                    folderColor,
+                    size,
+                )
+            }
+        return icons.take(FOLDER_COUNT) + folders
     }
 
-    private companion object {
-        const val TAG = "IconShapeHeader"
-        val ICON_IDS =
+    companion object {
+        private const val TAG = "IconShapeHeader"
+        private const val FOLDER_COUNT = 4
+        private const val PREVIEW_APPS = FOLDER_COUNT * 5
+
+        /** The outline of the shape used when [target] has no shape of its own selected. */
+        @JvmStatic
+        fun defaultPath(context: Context, target: ShapeTarget): String {
+            if (target == ShapeTarget.ICON) return ""
+            val icon = IconShapeSettingsActivity.currentShape(context)
+            if (icon?.key == CustomIconShape.KEY) return icon.pathString
+            val corner = ShapeCorner(CornerStyle.ROUND, icon?.folderRadiusRatio ?: 1f)
+            return ShapePathBuilder.fromCorners(corner, corner, corner, corner)
+        }
+
+        private val ICON_IDS =
             listOf(
                 R.id.pref_icon_a,
                 R.id.pref_icon_b,

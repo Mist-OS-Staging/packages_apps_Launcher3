@@ -13,14 +13,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SeekBarPreference
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
-import com.android.launcher3.graphics.ThemeManager.Companion.PREF_CUSTOM_ICON_SHAPE
-import com.android.launcher3.graphics.ThemeManager.Companion.PREF_ICON_SHAPE
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
 
 /** Edits the style and size of each corner of the custom icon shape. */
 class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
 
-    private lateinit var saved: CustomIconShape
+    private val target: ShapeTarget
+        get() = IconShapeSettingsActivity.targetOf(requireActivity().intent)
+
+    private var saved: CustomIconShape? = null
     private lateinit var draft: CustomIconShape
     private lateinit var preview: IconShapeHeaderPreference
     private lateinit var apply: Preference
@@ -29,12 +30,14 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val context = preferenceManager.context
-        saved = CustomIconShape.fromPrefs(LauncherPrefs.get(context)) ?: CustomIconShape.DEFAULT
+        saved = target.customShape(LauncherPrefs.get(context))
         draft =
-            CustomIconShape.parse(savedInstanceState?.getString(STATE_DRAFT)) ?: saved
+            CustomIconShape.parse(savedInstanceState?.getString(STATE_DRAFT))
+                ?: saved
+                ?: CustomIconShape.DEFAULT
         val screen = preferenceManager.createPreferenceScreen(context)
 
-        preview = IconShapeHeaderPreference(context)
+        preview = IconShapeHeaderPreference(context, target)
         screen.addPreference(preview)
         CORNERS.forEach { addCorner(context, screen, it) }
         apply =
@@ -45,8 +48,8 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
                 setOnPreferenceClickListener {
                     LauncherPrefs.get(context)
                         .put(
-                            PREF_CUSTOM_ICON_SHAPE to draft.serialize(),
-                            PREF_ICON_SHAPE to CustomIconShape.KEY,
+                            target.customShapePref to draft.serialize(),
+                            target.shapePref to CustomIconShape.KEY,
                         )
                     activity?.finish()
                     true
@@ -112,7 +115,7 @@ class IconShapeEditorFragment : SettingsBasePreferenceFragment() {
 
     private fun refresh() {
         preview.showPath(draft.pathString)
-        apply.isEnabled = draft != saved
+        apply.isEnabled = draft.needsApply(saved, target.shapePref.get(requireContext()))
     }
 
     private fun styleLabel(style: CornerStyle): Int =

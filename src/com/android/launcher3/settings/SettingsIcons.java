@@ -52,6 +52,7 @@ import com.android.launcher3.settings.preferences.ColorPreference;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.shapes.IconShapeSettingsActivity;
+import com.android.launcher3.shapes.ShapeTarget;
 import com.android.launcher3.util.SettingsCache;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
@@ -66,6 +67,7 @@ public class SettingsIcons extends ExpressiveSettingsActivity
 
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
     private static final String ICON_SHAPE_PREFERENCE_KEY = "pref_icon_shape";
+    private static final String FOLDER_SHAPE_PREFERENCE_KEY = "pref_folder_shape";
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
     public static final String EXTRA_FRAGMENT_HIGHLIGHT_KEY = ":settings:fragment_args_key";
@@ -315,7 +317,10 @@ public class SettingsIcons extends ExpressiveSettingsActivity
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
                     return BuildConfig.NOTIFICATION_DOTS_ENABLED;
                 case ICON_SHAPE_PREFERENCE_KEY:
-                    setupIconShapePreference(preference);
+                    setupShapePreference(preference, ShapeTarget.ICON);
+                    return Flags.enableLauncherIconShapes();
+                case FOLDER_SHAPE_PREFERENCE_KEY:
+                    setupShapePreference(preference, ShapeTarget.FOLDER);
                     return Flags.enableLauncherIconShapes();
                 case KEY_THEMED_ICONS:
                     setupThemedIconsSwitch(preference);
@@ -348,8 +353,13 @@ public class SettingsIcons extends ExpressiveSettingsActivity
             }
             Preference iconShape = findPreference(ICON_SHAPE_PREFERENCE_KEY);
             if (iconShape != null) {
-                iconShape.setSummary(
-                        IconShapeSettingsActivity.getCurrentShapeLabel(requireContext()));
+                iconShape.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(
+                        requireContext(), ShapeTarget.ICON));
+            }
+            Preference folderShape = findPreference(FOLDER_SHAPE_PREFERENCE_KEY);
+            if (folderShape != null) {
+                folderShape.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(
+                        requireContext(), ShapeTarget.FOLDER));
             }
 
             if (isAdded() && !mPreferenceHighlighted) {
@@ -407,10 +417,10 @@ public class SettingsIcons extends ExpressiveSettingsActivity
                     : null;
         }
 
-        private void setupIconShapePreference(Preference preference) {
-            preference.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(getContext()));
+        private void setupShapePreference(Preference preference, ShapeTarget target) {
+            preference.setSummary(IconShapeSettingsActivity.getCurrentShapeLabel(getContext(), target));
             preference.setOnPreferenceClickListener(p -> {
-                startActivity(new Intent(getContext(), IconShapeSettingsActivity.class));
+                startActivity(IconShapeSettingsActivity.createIntent(getContext(), target));
                 return true;
             });
         }
