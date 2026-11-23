@@ -14,6 +14,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
+import com.android.internal.graphics.drawable.AxBlurCustomization;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.util.Themes;
 
@@ -52,7 +53,8 @@ public class QsbOuterDrawable extends Drawable {
     @Override
     public void draw(Canvas canvas) {
         Rect bounds = getBounds();
-        if (bounds.isEmpty()) return;
+        if (bounds.isEmpty() || (mBlurActive
+                && AxBlurCustomization.getInstance(mContext).getState().tintEnabled)) return;
 
         int alpha = getBackgroundAlpha();
 
