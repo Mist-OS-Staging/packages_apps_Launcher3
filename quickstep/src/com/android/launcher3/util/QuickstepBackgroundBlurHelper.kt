@@ -61,14 +61,21 @@ constructor(
     private inner class BlurLayer(name: String) {
         val workspaceRenderNode = RenderNode(name)
         val workspaceRenderNodeOutline = Outline()
-        val crossWindowBlurDrawable: BackgroundBlurDrawable? by lazy {
-            if (!isBlurEnabled()) null
-            else
-                activityContext.dragLayer.getViewRootImpl()
-                    .createBackgroundBlurDrawable()?.apply {
-                        setBlurRadius(folderBlurRadius.toInt())
-                        setVisible(false, false)
-                    }
+        var blurRadius = folderBlurRadius
+        private var crossWindowBlurDrawable: BackgroundBlurDrawable? = null
+
+        fun getOrCreateCrossWindowBlurDrawable(): BackgroundBlurDrawable? {
+            return crossWindowBlurDrawable
+                ?: activityContext.dragLayer.viewRootImpl?.createBackgroundBlurDrawable()?.apply {
+                    setBlurRadius(Math.round(blurRadius))
+                    setVisible(false, false)
+                    crossWindowBlurDrawable = this
+                }
+        }
+
+        fun updateBlurRadius(radius: Float) {
+            blurRadius = radius
+            getOrCreateCrossWindowBlurDrawable()?.setBlurRadius(Math.round(radius))
         }
 
         fun close() {
@@ -99,6 +106,12 @@ constructor(
         }
 
         val folderIcon = folder.folderIcon
+        val blurRadius = folderIcon.folderBlurRadius
+        folderLayer.updateBlurRadius(blurRadius)
+        if (blurRadius <= 0f) {
+            folderLayer.close()
+            return
+        }
         val folderName = folderIcon.folderName
         val folderNameVisibility = folderName.visibility
         val isIconVisible = folderIcon.iconVisible
@@ -206,8 +219,8 @@ constructor(
 
         node.setRenderEffect(
             RenderEffect.createBlurEffect(
-                folderBlurRadius,
-                folderBlurRadius,
+                layer.blurRadius,
+                layer.blurRadius,
                 Shader.TileMode.CLAMP
             )
         )
@@ -220,7 +233,7 @@ constructor(
         pathWrapper: PathWrapper?,
         view: View,
     ) {
-        val d = layer.crossWindowBlurDrawable ?: return
+        val d = layer.getOrCreateCrossWindowBlurDrawable() ?: return
 
         d.setVisible(true, false)
         if (pathWrapper != null) {
@@ -246,6 +259,7 @@ constructor(
         val popupVisibility = popup.visibility
         popup.visibility = View.INVISIBLE
 
+        popupLayer.updateBlurRadius(folderBlurRadius)
         recordWorkspaceSnapshot(popupLayer)
 
         popup.visibility = popupVisibility
