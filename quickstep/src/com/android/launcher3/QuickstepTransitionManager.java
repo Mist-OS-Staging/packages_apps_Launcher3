@@ -678,6 +678,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @NonNull RemoteAnimationTarget[] appTargets,
             @NonNull RemoteAnimationTarget[] wallpaperTargets,
             @NonNull RemoteAnimationTarget[] nonAppTargets, boolean launcherClosing) {
+        if (!mCosAppAnimations) {
+            interruptNothingLaunch();
+            getNothingWorkspaceAnimation().interruptClosingAnimations();
+        }
         TaskViewUtils.composeRecentsLaunchAnimator(anim, v, appTargets, wallpaperTargets,
                 nonAppTargets, launcherClosing, mLauncher.getStateManager(),
                 mLauncher.getOverviewPanel(), mLauncher.getDepthController(),
@@ -761,6 +765,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @NonNull AnimatedSurface[] nonAppSurfaces,
             boolean launcherClosing) {
         interruptNothingLaunch();
+        getNothingWorkspaceAnimation().interruptClosingAnimations();
         // Set the state animation first so that any state listeners are called
         // before our internal listeners.
         mLauncher.getStateManager().setCurrentAnimation(anim);
