@@ -16,6 +16,7 @@ import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
+import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.graphics.ShapeDelegate.Companion.pickBestShape
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_NO_BADGE
@@ -104,7 +105,7 @@ class IconShapeHeaderPreference(context: Context, private val target: ShapeTarge
                 .getActivityList(null, user)
                 .distinctBy { it.componentName.packageName }
                 .sortedBy { it.label.toString().lowercase() }
-                .take(PREVIEW_APPS)
+                .take(if (isFolder) PREVIEW_APPS + EXPANDED_APPS else PREVIEW_APPS)
                 .map { activity ->
                     AppInfo(context, activity, user).also {
                         cache.getTitleAndIcon(it, activity, flag)
@@ -137,8 +138,9 @@ class IconShapeHeaderPreference(context: Context, private val target: ShapeTarge
                 if (context.resources.configuration.isNightModeActive) R.color.folder_preview_dark
                 else R.color.folder_preview_light
             )
+        val closedFolders = if (isFolder) FOLDER_COUNT / 2 else FOLDER_COUNT
         val folders =
-            List(FOLDER_COUNT) { index ->
+            List(closedFolders) { index ->
                 FolderPreviewDrawable(
                     folderShape,
                     icons.drop(FOLDER_COUNT + index * 4).take(4),
@@ -146,13 +148,32 @@ class IconShapeHeaderPreference(context: Context, private val target: ShapeTarge
                     size,
                 )
             }
-        return icons.take(FOLDER_COUNT) + folders
+        val expandedFolders =
+            if (isFolder) {
+                val circular =
+                    LauncherPrefs.get(context).get(ThemeManager.PREF_CIRCULAR_EXPANDED_FOLDERS)
+                val expandedShape =
+                    if (circular) ShapeDelegate.Circle() else ShapeDelegate.RoundedSquare(0.3f)
+                List(FOLDER_COUNT - closedFolders) { index ->
+                    FolderPreviewDrawable(
+                        expandedShape,
+                        icons.drop(PREVIEW_APPS + index * 7).take(7),
+                        folderColor,
+                        size,
+                        expanded = true,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+        return icons.take(FOLDER_COUNT) + folders + expandedFolders
     }
 
     companion object {
         private const val TAG = "IconShapeHeader"
         private const val FOLDER_COUNT = 4
         private const val PREVIEW_APPS = FOLDER_COUNT * 5
+        private const val EXPANDED_APPS = 14
 
         /** The outline of the shape used when [target] has no shape of its own selected. */
         @JvmStatic

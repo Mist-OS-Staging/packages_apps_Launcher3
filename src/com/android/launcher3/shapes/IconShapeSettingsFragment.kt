@@ -8,6 +8,8 @@ package com.android.launcher3.shapes
 import android.content.Context
 import android.os.Bundle
 import androidx.preference.Preference
+import androidx.preference.SwitchPreferenceCompat
+import com.android.launcher3.graphics.ThemeManager.Companion.PREF_CIRCULAR_EXPANDED_FOLDERS
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.icons.pack.RadioHeaderPreference
@@ -26,6 +28,22 @@ class IconShapeSettingsFragment : RadioSettingsFragment() {
         super.onCreatePreferences(savedInstanceState, rootKey)
         val screen = preferenceScreen
         if (target == ShapeTarget.FOLDER) {
+            screen.addPreference(
+                SwitchPreferenceCompat(screen.context).apply {
+                    key = KEY_CIRCULAR_EXPANDED
+                    isPersistent = false
+                    order = Int.MAX_VALUE - 2
+                    setTitle(R.string.folder_shape_circular_expanded_title)
+                    setSummary(R.string.folder_shape_circular_expanded_summary)
+                    isChecked = LauncherPrefs.get(screen.context).get(PREF_CIRCULAR_EXPANDED_FOLDERS)
+                    setOnPreferenceChangeListener { _, value ->
+                        LauncherPrefs.get(screen.context)
+                            .put(PREF_CIRCULAR_EXPANDED_FOLDERS, value as Boolean)
+                        reloadPreferences()
+                        true
+                    }
+                }
+            )
             screen.addPreference(
                 Preference(screen.context).apply {
                     key = KEY_SCOPE
@@ -94,6 +112,7 @@ class IconShapeSettingsFragment : RadioSettingsFragment() {
 
     private companion object {
         const val KEY_EDIT_CUSTOM = "pref_icon_shape_edit_custom"
+        const val KEY_CIRCULAR_EXPANDED = "pref_folder_shape_circular_expanded"
         const val KEY_SCOPE = "pref_icon_shape_scope"
     }
 }
