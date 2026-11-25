@@ -1375,9 +1375,6 @@ constructor(
             )
             return
         }
-        if (snapToStackedTaskFirst()) {
-            return
-        }
         launchWithAnimation()
         container.statsLogManager
             .logger()
