@@ -49,5 +49,6 @@
     <string name="smartspace_weather_with_conditions">%1$s &#183; %2$s</string>
     <string name="smartspace_event_untitled">Calendar event</string>
     <string name="smartspace_action_unavailable">This action is no longer available</string>
+    <string name="at_a_glance_black_title">Use black text and icons</string>
 </resources>
 
