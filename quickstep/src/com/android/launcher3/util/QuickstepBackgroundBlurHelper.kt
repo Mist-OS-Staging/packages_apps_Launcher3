@@ -235,6 +235,7 @@ constructor(
     ) {
         val d = layer.getOrCreateCrossWindowBlurDrawable() ?: return
 
+        d.alpha = Math.round(view.alpha * 255)
         d.setVisible(true, false)
         if (pathWrapper != null) {
             pathWrapper.bounds.roundOut(bounds)
