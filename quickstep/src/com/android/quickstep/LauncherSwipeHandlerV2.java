@@ -52,6 +52,7 @@ import com.android.launcher3.views.FloatingView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.AnimationBoost;
+import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.MistBarAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
@@ -140,6 +141,9 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
         RectF islandTarget = !mHandOffAnimationToHome && !appCanEnterPip && !mIsSwipeForSplit
                 && !mIsSwipingPipToHome && targetTaskView == null
                 && mRemoteTargetHandles.length == 1
+                && getOrientationHandler() == RecentsPagedOrientationHandler.PORTRAIT
+                && !DesktopVisibilityController.INSTANCE.get(mContainer)
+                        .isInDesktopModeAndNotInOverview(mContainer.getDisplayId())
                 ? MistBarAnimation.getTarget(mContainer, runningTaskTarget) : null;
         if (islandTarget != null) {
             return new LauncherHomeAnimationFactory() {
@@ -151,6 +155,11 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 @Override
                 public boolean isWidget() {
                     return true;
+                }
+
+                @Override
+                public float getEndRadius(RectF cropRectF) {
+                    return islandTarget.height() / 2f;
                 }
 
                 @Override
