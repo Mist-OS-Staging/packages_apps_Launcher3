@@ -33,10 +33,12 @@ import com.android.launcher3.Workspace;
 import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.util.Themes;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -65,6 +67,8 @@ public class SmartspaceView extends LinearLayout
     private TextView mDate;
     private TextView mWeather;
     private List<SmartspaceCard> mPendingCards;
+    private LocalDate mDisplayedDate;
+    private Locale mDateLocale;
     private SmartspaceCard mWeatherCard;
     private SmartspaceCard mDisplayed;
     private String mSelectedKey = HOME_PAGE;
@@ -169,7 +173,7 @@ public class SmartspaceView extends LinearLayout
 
     private void render(List<SmartspaceCard> cards) {
         boolean scheduled = mPendingCards != null;
-        mPendingCards = new ArrayList<>(cards);
+        mPendingCards = cards;
         if (!scheduled) mHandler.postDelayed(mApplyCards, 100);
     }
 
@@ -249,9 +253,15 @@ public class SmartspaceView extends LinearLayout
     }
 
     private void bindWeather(SmartspaceCard card) {
-        DateFormat format = DateFormat.getInstanceForSkeleton("EEEMMMd");
-        format.setContext(DisplayContext.CAPITALIZATION_FOR_STANDALONE);
-        mDate.setText(format.format(System.currentTimeMillis()));
+        LocalDate today = LocalDate.now();
+        Locale locale = Locale.getDefault(Locale.Category.FORMAT);
+        if (!today.equals(mDisplayedDate) || !locale.equals(mDateLocale)) {
+            DateFormat format = DateFormat.getInstanceForSkeleton("EEEMMMd", locale);
+            format.setContext(DisplayContext.CAPITALIZATION_FOR_STANDALONE);
+            mDate.setText(format.format(System.currentTimeMillis()));
+            mDisplayedDate = today;
+            mDateLocale = locale;
+        }
         if (card == null && mResumingWeather && isWeatherCurrent()) return;
         mResumingWeather = false;
         mHandler.removeCallbacks(mClearResumingWeather);
@@ -393,6 +403,10 @@ public class SmartspaceView extends LinearLayout
         }
 
         void bind(SmartspaceCard value) {
+            if (card == value) {
+                if (card.clock != null) updateClockText();
+                return;
+            }
             if (card == null || card.remoteViews != value.remoteViews) {
                 cancelRemoteLoad();
                 if (value.remoteViews == null) clearRemote();
