@@ -212,6 +212,11 @@ public abstract class SwipeUpAnimationLogic implements
             return false;
         }
 
+        /** Whether the window should be cropped to the target aspect ratio during the animation. */
+        public boolean shouldCropWindowToTarget() {
+            return isWidget();
+        }
+
         public boolean shouldUseCosCloseAnimation() {
             return false;
         }
@@ -539,7 +544,7 @@ public abstract class SwipeUpAnimationLogic implements
             // the target space and must end at the size of the target, not of the window.
             mEndRadius = factory.isQsb()
                     ? endRadius
-                    : mNothingAnimation && !factory.isWidget()
+                    : mNothingAnimation && !factory.shouldCropWindowToTarget()
                     ? endRadius * spring.getTargetRect().width()
                             / Math.max(1f, cropRectF.width())
                     : endRadius;
@@ -585,7 +590,7 @@ public abstract class SwipeUpAnimationLogic implements
                     }
                     mNothingCropRectF.round(mCropRect);
                     cornerRadius /= scale;
-                } else if (mAnimationFactory.isWidget()) {
+                } else if (mAnimationFactory.shouldCropWindowToTarget()) {
                     RectF cropRectF = new RectF();
                     float scale;
                     if (mCropRectF.height() > mCropRectF.width()) {
@@ -612,7 +617,7 @@ public abstract class SwipeUpAnimationLogic implements
                     cropRectF.round(mCropRect);
 
                     float windowRadius = mAnimationFactory.getWindowCornerRadius(progress);
-                    if (mAnimationFactory.isWidget() && windowRadius >= 0f) {
+                    if (windowRadius >= 0f) {
                         // The corner radius in the window is scaled by the matrix. So the radius
                         // provided by the animation factory needs to be transformed by the inverse
                         // of the window transform.
