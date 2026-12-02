@@ -2057,8 +2057,10 @@ public abstract class AbsSwipeUpHandler<
 
             mActivityRestartListener.register();
 
+            final long parallelDuration = mGestureState.getEndTarget() == RECENTS
+                    ? Math.max(duration, 250L) : duration;
             mParallelRunningAnim = mContainerInterface.getParallelAnimationToGestureEndTarget(
-                    mGestureState.getEndTarget(), duration,
+                    mGestureState.getEndTarget(), parallelDuration,
                     mTaskAnimationManager.getCurrentCallbacks());
             if (mParallelRunningAnim != null) {
                 mParallelRunningAnim.addListener(new AnimatorListenerAdapter() {
