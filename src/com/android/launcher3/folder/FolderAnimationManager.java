@@ -153,7 +153,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         float previewScale = rule.scaleForItem(itemsInPreview.size(), 0);
         float previewSize = rule.getIconSize() * previewScale;
         float baseIconSize = getBubbleTextView(itemsInPreview.get(0)).getIconSize();
-        float initialScale = previewSize / baseIconSize * scaleRelativeToDragLayer;
+        float folderScale = baseIconSize > 0f ? previewSize / baseIconSize : 1f;
+        float initialScale = folderScale * scaleRelativeToDragLayer;
         final float finalScale = 1f;
         float scale = mIsOpening ? initialScale : finalScale;
         mFolder.setPivotX(0);
@@ -326,7 +327,9 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 super.onAnimationEnd(animation);
                 mFolder.setTranslationX(0.0f);
                 mFolder.setTranslationY(0.0f);
-                mFolder.setTranslationZ(0.0f);
+                if (mIsOpening) {
+                    mFolder.setTranslationZ(0.0f);
+                }
                 mFolder.mContent.setScaleX(1f);
                 mFolder.mContent.setScaleY(1f);
                 mFolder.mFooter.setScaleX(1f);
@@ -354,10 +357,13 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         }
 
         int radiusDiff = scaledRadius - mPreviewBackground.getRadius();
-        addPreviewItemAnimators(a, initialScale / scaleRelativeToDragLayer,
+        int scaledPreviewItemOffsetX = scaleRelativeToDragLayer > 0f
+                ? (int) (previewItemOffsetX / scaleRelativeToDragLayer)
+                : 0;
+        addPreviewItemAnimators(a, folderScale,
                 // Background can have a scaled radius in drag and drop mode, so we need to add the
                 // difference to keep the preview items centered.
-                (int) (previewItemOffsetX / scaleRelativeToDragLayer) + radiusDiff, radiusDiff);
+                scaledPreviewItemOffsetX + radiusDiff, radiusDiff);
         return a;
     }
 
