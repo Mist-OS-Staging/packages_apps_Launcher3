@@ -20,24 +20,17 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.view.View
 import com.android.launcher3.dagger.ActivityContextSingleton
-import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
 import javax.inject.Inject
 
 /**
- * Helper class that creates and updates the blur drawable used for folders and the homescreen
- * popup and customization bottom sheets.
+ * Helper class that creates and updates the blur drawable used for the homescreen popup and
+ * customization bottom sheets.
  */
 @ActivityContextSingleton
 open class BlurBackgroundHelper
 @Inject
 constructor() {
-
-    open fun prepareToOpenFolder(folder: Folder) {}
-
-    open fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {}
-
-    open fun folderCloseComplete() {}
 
     open fun prepareToOpenPopup(popup: View) {}
 

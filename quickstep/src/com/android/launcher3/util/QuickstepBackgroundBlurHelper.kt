@@ -19,7 +19,6 @@ package com.android.launcher3.util
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.HardwareRenderer
-import android.graphics.Outline
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RenderEffect
@@ -34,8 +33,6 @@ import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ActivityContextSingleton
-import com.android.launcher3.folder.Folder
-import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
 import com.android.launcher3.views.ActivityContext
 import javax.inject.Inject
@@ -43,7 +40,7 @@ import javax.inject.Named
 
 /**
  * Quickstep implementation of the helper class that creates and updates the blur drawable used for
- * folders, the homescreen popup and customization bottom sheets.
+ * the homescreen popup and customization bottom sheets.
  */
 @ActivityContextSingleton
 class QuickstepBackgroundBlurHelper
@@ -94,42 +91,10 @@ constructor(
 
     private val cornerRadius = Themes.getDialogCornerRadius(context)
     private val bounds = Rect()
-    private val folderLayer = BlurLayer("folderWorkspaceBlur")
     private val popupLayer = BlurLayer("popupWorkspaceBlur")
 
     /** True while the drag layer is being recorded into a render node. */
     private var isRecordingSnapshot = false
-
-    override fun prepareToOpenFolder(folder: Folder) {
-        if (!isBlurEnabled()) {
-            return
-        }
-
-        val folderIcon = folder.folderIcon
-        val blurRadius = folderIcon.folderBlurRadius
-        folderLayer.updateBlurRadius(blurRadius)
-        if (blurRadius <= 0f) {
-            folderLayer.close()
-            return
-        }
-        val folderName = folderIcon.folderName
-        val folderNameVisibility = folderName.visibility
-        val isIconVisible = folderIcon.iconVisible
-
-        try {
-            folderName.visibility = View.INVISIBLE
-            folderIcon.setIconVisible(false)
-
-            recordWorkspaceSnapshot(folderLayer)
-        } finally {
-            folderName.visibility = folderNameVisibility
-            folderIcon.setIconVisible(isIconVisible)
-        }
-    }
-
-    override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        drawBlur(folderLayer, canvas, pathWrapper, view)
-    }
 
     private fun drawBlur(layer: BlurLayer, canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
         // While the drag layer is recorded into a snapshot, views inside it (e.g. an open folder)
@@ -248,10 +213,6 @@ constructor(
         d.draw(canvas)
     }
 
-    override fun folderCloseComplete() {
-        folderLayer.close()
-    }
-
     override fun prepareToOpenPopup(popup: View) {
         if (!isBlurEnabled() || isPopupBlurEnabled()) {
             return
@@ -303,7 +264,6 @@ constructor(
                 radii.applyTo(this)
             } ?: return null
 
-        // Like folders, blur launcher content as well as the wallpaper behind the window.
         // Each sheet owns its snapshot so the icon picker can sit above the app info sheet.
         val backdrop = RenderNode("bottomSheetBlur")
         val recordingCanvas = backdrop.beginRecording(dragLayer.width, dragLayer.height)
