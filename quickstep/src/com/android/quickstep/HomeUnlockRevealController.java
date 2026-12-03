@@ -230,6 +230,9 @@ public final class HomeUnlockRevealController
     }
 
     public void cancel() {
+        if (!mPrepared && mAnimator == null) {
+            return;
+        }
         stopAnimator();
         if (mLauncher != null) {
             mLauncher.getDragLayer().removeCallbacks(mPrepareTimeout);
