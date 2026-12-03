@@ -156,6 +156,7 @@ import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.util.ViewEx;
 import com.android.launcher3.util.WallpaperOffsetInterpolator;
+import com.android.launcher3.views.HomeClockView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
@@ -332,6 +333,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     // Handles workspace state transitions
     private final WorkspaceStateTransitionAnimation mStateTransitionAnimation;
+    private HomeClockView mHomeClock;
 
     private final StatsLogManager mStatsLogManager;
 
@@ -1475,6 +1477,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         updatePageAlphaValues();
         updatePageScrollValues();
+        updateHomeClock();
         enableHwLayersOnVisiblePages();
     }
 
@@ -1513,6 +1516,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         for (int i = 0; i < count; i++) {
             mOverlayCallbacks.get(i).onOverlayScrollChanged(mOverlayProgress);
         }
+        updateHomeClock();
     }
 
     /**
@@ -1545,6 +1549,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                                             .setPageIndex(prevPage)).build())
                     .log(event);
         }
+        updateHomeClock();
     }
 
     protected void setWallpaperDimension() {
@@ -1653,6 +1658,32 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
         super.onLayout(changed, left, top, right, bottom);
         updatePageAlphaValues();
+        updateHomeClock();
+    }
+
+    private void updateHomeClock() {
+        if (mHomeClock == null && mLauncher != null) {
+            mHomeClock = mLauncher.findViewById(R.id.home_clock);
+        }
+        if (mHomeClock != null) {
+            mHomeClock.onWorkspacePageChanged();
+        }
+    }
+
+    public boolean isMainPageScrollInitialized() {
+        return isPageScrollsInitialized();
+    }
+
+    public float getMainPageScrollProgress() {
+        if (!isPageScrollsInitialized() || getChildCount() <= DEFAULT_PAGE) {
+            return getCurrentPage() == DEFAULT_PAGE ? 0f : 1f;
+        }
+        View mainPage = getPageAt(DEFAULT_PAGE);
+        if (mainPage == null) {
+            return getCurrentPage() == DEFAULT_PAGE ? 0f : 1f;
+        }
+        int screenCenter = getScrollX() + getMeasuredWidth() / 2;
+        return getScrollProgress(screenCenter, mainPage, DEFAULT_PAGE);
     }
 
     @Override
