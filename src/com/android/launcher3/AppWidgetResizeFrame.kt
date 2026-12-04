@@ -173,6 +173,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private var xDown = 0
     private var yDown = 0
+    private var isResizing = false
 
     init {
         launcher.dragController.addDragSessionListener(this)
@@ -191,9 +192,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 .toFloat()
         dragLayerRelativeCoordinateHelper = ViewGroupFocusHelper(launcher.dragLayer)
 
-        widgetViewLayoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            setCornerRadiusFromWidget()
-        }
+        widgetViewLayoutListener =
+            OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                setCornerRadiusFromWidget()
+                val moved =
+                    left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom
+                if (moved && stackView != null && !isResizing && mIsOpen) {
+                    post { if (!isResizing && mIsOpen) snapToWidget(false) }
+                }
+            }
     }
 
     override fun onFinishInflate() {
@@ -391,6 +398,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         val anyBordersActive =
             isLeftBorderActive || isRightBorderActive || isTopBorderActive || isBottomBorderActive
 
+        isResizing = anyBordersActive
         if (anyBordersActive) {
             dragHandles.left.alpha = if (isLeftBorderActive) VISIBLE_ALPHA else DIMMED_ALPHA
             dragHandles.right.alpha = if (isRightBorderActive) VISIBLE_ALPHA else DIMMED_ALPHA
@@ -617,6 +625,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun onTouchUp() {
+        isResizing = false
         val dp = launcher.deviceProfile
         val xThreshold = cellLayout.cellWidth + dp.workspaceProfile.cellLayoutBorderSpacePx.x
         val yThreshold = cellLayout.cellHeight + dp.workspaceProfile.cellLayoutBorderSpacePx.y
@@ -626,7 +635,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         deltaX = 0
         deltaY = 0
 
-        post { snapToWidget(true) }
+        isResizing = false
+        val snap = Runnable { if (mIsOpen && !isResizing) snapToWidget(true) }
+        if (widgetView.isLayoutRequested) widgetView.post(snap) else post(snap)
     }
 
     /**
@@ -634,7 +645,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
      * relative to the [DragLayer].
      */
     private fun getSnappedRectRelativeToDragLayer(out: Rect) {
-        val scale = (widgetView as? LauncherAppWidgetHostView)?.scaleToFit ?: 1f
+        val scale =
+            stackView?.getScaleToFit()
+                ?: (widgetView as? LauncherAppWidgetHostView)?.scaleToFit
+                ?: 1f
         dragLayer.getViewRectRelativeToSelf(widgetView, out)
 
         val width = 2 * backgroundPadding + Math.round(scale * out.width())
@@ -834,6 +848,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // to asynchronously call `close()` again (which happens with `AbstractFloatingView`s
             // that get removed without being closed).
             mIsOpen = false
+            isResizing = false
             dragLayer.removeView(this)
             widgetView.removeOnLayoutChangeListener(widgetViewLayoutListener)
             launcher.dragController.removeDragSessionListener(this)
