@@ -173,7 +173,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private var xDown = 0
     private var yDown = 0
+    private var initialCellX = 0
+    private var initialCellY = 0
+    private var initialSpanX = 1
+    private var initialSpanY = 1
     private var isResizing = false
+    private var hasFinalizedDetach = false
+    private var snapAnimator: AnimatorSet? = null
 
     init {
         launcher.dragController.addDragSessionListener(this)
@@ -217,12 +223,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        val padding = touchTargetWidth / 4
         dragHandles.all.forEachIndexed { index, view ->
             systemGestureExclusionRectsHolder[index].set(
-                view.left,
-                view.top,
-                view.right,
-                view.bottom,
+                (view.left - padding).coerceAtLeast(0),
+                (view.top - padding).coerceAtLeast(0),
+                (view.right + padding).coerceAtMost(width),
+                (view.bottom + padding).coerceAtMost(height),
             )
         }
         systemGestureExclusionRects = systemGestureExclusionRectsHolder
@@ -248,6 +255,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
     }
 
+    /** Where to put the widget back if the final size can't be applied. */
+    private fun rememberInitialBounds(cellX: Int, cellY: Int, info: ItemInfo) {
+        initialCellX = cellX
+        initialCellY = cellY
+        initialSpanX = max(1, info.spanX)
+        initialSpanY = max(1, info.spanY)
+    }
+
     /** Initializes a resize frame around a widget stack, which resizes all its widgets. */
     private fun setupForWidgetStack(
         stack: WidgetStackView,
@@ -267,6 +282,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         val stackInfo = stack.tag as WidgetStackInfo
         val presenterPos = launcher.cellPosMapper.mapModelToPresenter(stackInfo)
+        rememberInitialBounds(presenterPos.cellX, presenterPos.cellY, stackInfo)
         (stack.layoutParams as CellLayoutLayoutParams).apply {
             cellX = presenterPos.cellX
             tmpCellX = presenterPos.cellX
@@ -303,6 +319,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     ) {
         fun initializeWidgetViewLayoutParams(widgetInfo: ItemInfo) {
             val presenterPos = launcher.cellPosMapper.mapModelToPresenter(widgetInfo)
+            rememberInitialBounds(presenterPos.cellX, presenterPos.cellY, widgetInfo)
             (this.widgetView.layoutParams as CellLayoutLayoutParams).apply {
                 cellX = presenterPos.cellX
                 tmpCellX = presenterPos.cellX
@@ -397,6 +414,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         val anyBordersActive =
             isLeftBorderActive || isRightBorderActive || isTopBorderActive || isBottomBorderActive
+
+        if (anyBordersActive) {
+            snapAnimator?.cancel()
+            snapAnimator = null
+        }
 
         isResizing = anyBordersActive
         if (anyBordersActive) {
@@ -574,6 +596,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         if (!onDismiss && vSpanDelta == 0 && hSpanDelta == 0) return
 
+        if (onDismiss) {
+            spanX = spanX.coerceIn(1, max(1, cellLayout.countX))
+            spanY = spanY.coerceIn(1, max(1, cellLayout.countY))
+            cellX = cellX.coerceIn(0, max(0, cellLayout.countX - spanX))
+            cellY = cellY.coerceIn(0, max(0, cellLayout.countY - spanY))
+        }
+
         // We always want the final commit to match the feedback, so we make sure to use the
         // last used direction vector when committing the resize / reorder.
         if (onDismiss) {
@@ -591,6 +620,17 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         // We don't want to evaluate resize if a widget was pending config activity and was already
         // occupying a space on the screen. This otherwise will cause reorder algorithm evaluate a
         // different location for the widget and cause a jump.
+        val prevTmpCellX = wlp.tmpCellX
+        val prevTmpCellY = wlp.tmpCellY
+        val prevSpanX = wlp.cellHSpan
+        val prevSpanY = wlp.cellVSpan
+        if (onDismiss) {
+            wlp.tmpCellX = cellX
+            wlp.tmpCellY = cellY
+            wlp.cellHSpan = spanX
+            wlp.cellVSpan = spanY
+        }
+
         if (
             widgetView !is PendingAppWidgetHostView &&
                 cellLayout.createAreaForResize(
@@ -611,6 +651,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             wlp.tmpCellY = cellY
             wlp.cellHSpan = spanX
             wlp.cellVSpan = spanY
+            if (onDismiss) {
+                wlp.cellX = cellX
+                wlp.cellY = cellY
+                wlp.useTmpCoords = false
+                if (widgetView.visibility == View.INVISIBLE) {
+                    widgetView.visibility = View.VISIBLE
+                }
+            }
             runningVInc += vSpanDelta
             runningHInc += hSpanDelta
 
@@ -620,6 +668,32 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             } else if (!onDismiss) {
                 (widgetView as LauncherAppWidgetHostView).updateSizeRanges(spanX, spanY)
             }
+        } else if (onDismiss) {
+            wlp.tmpCellX = initialCellX
+            wlp.tmpCellY = initialCellY
+            wlp.cellX = initialCellX
+            wlp.cellY = initialCellY
+            wlp.cellHSpan = initialSpanX
+            wlp.cellVSpan = initialSpanY
+            wlp.useTmpCoords = false
+            cellLayout.revertTempState()
+            cellLayout.markCellsAsOccupiedForView(widgetView)
+            if (widgetView.visibility == View.INVISIBLE) {
+                widgetView.visibility = View.VISIBLE
+            }
+            val stack = stackView
+            if (stack != null) {
+                stack.onStackResized(initialSpanX, initialSpanY, false)
+            } else {
+                (widgetView as LauncherAppWidgetHostView)
+                    .updateSizeRanges(initialSpanX, initialSpanY)
+            }
+        } else if (prevSpanX != wlp.cellHSpan || prevSpanY != wlp.cellVSpan ||
+            prevTmpCellX != wlp.tmpCellX || prevTmpCellY != wlp.tmpCellY) {
+            wlp.tmpCellX = prevTmpCellX
+            wlp.tmpCellY = prevTmpCellY
+            wlp.cellHSpan = prevSpanX
+            wlp.cellVSpan = prevSpanY
         }
         widgetView.requestLayout()
     }
@@ -695,6 +769,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         } else {
             pairedCellLayout = null
         }
+        snapAnimator?.cancel()
+        snapAnimator = null
         if (!animate) {
             lp.width = newWidth
             lp.height = newHeight
@@ -747,6 +823,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             }
 
             animatorSet.setDuration(SNAP_DURATION_MS.toLong())
+            animatorSet.addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (snapAnimator === animatorSet) {
+                            snapAnimator = null
+                        }
+                    }
+                }
+            )
+            snapAnimator = animatorSet
             animatorSet.start()
         }
 
@@ -788,6 +874,28 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         return TempRect.contains(xFrame, yFrame)
     }
 
+    private fun cancelActiveResizeDrag(snapBack: Boolean) {
+        snapAnimator?.cancel()
+        snapAnimator = null
+        isResizing = false
+        isLeftBorderActive = false
+        isRightBorderActive = false
+        isTopBorderActive = false
+        isBottomBorderActive = false
+        xDown = 0
+        yDown = 0
+        deltaX = 0
+        deltaY = 0
+        if (snapBack && mIsOpen) {
+            onTouchUp()
+        }
+    }
+
+    override fun onBackInvoked() {
+        cancelActiveResizeDrag(snapBack = false)
+        super.onBackInvoked()
+    }
+
     override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
         val action = ev.action
         val x = ev.x.toInt()
@@ -801,7 +909,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 visualizeResizeForDelta(deltaX = x - xDown, deltaY = y - yDown)
             }
 
-            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_CANCEL -> cancelActiveResizeDrag(snapBack = true)
+
             MotionEvent.ACTION_UP -> {
                 visualizeResizeForDelta(deltaX = x - xDown, deltaY = y - yDown)
                 onTouchUp()
@@ -849,6 +958,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // that get removed without being closed).
             mIsOpen = false
             isResizing = false
+            snapAnimator?.cancel()
+            snapAnimator = null
             dragLayer.removeView(this)
             widgetView.removeOnLayoutChangeListener(widgetViewLayoutListener)
             launcher.dragController.removeDragSessionListener(this)
@@ -856,6 +967,17 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // We are done with resizing the widget. Save the widget size & position to
             // LauncherModel
             resizeWidgetIfNeeded(true)
+
+            // A frame closed mid-drag must not leave the paired page dimmed.
+            (cellLayout.parent as? Workspace<*>)?.getScreenPair(cellLayout)?.let { paired ->
+                updateInvalidResizeEffect(
+                    cellLayout = cellLayout,
+                    pairedCellLayout = paired,
+                    alpha = VISIBLE_ALPHA,
+                    springLoadedProgress = SPRING_LOADED_PROGRESS_MIN,
+                    animatorSet = null,
+                )
+            }
 
             launcher.statsLogManager
                 .logger()
@@ -1006,6 +1128,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                     outputRange.end = outputRange.start + maxSize
                 }
             }
+
+            outputRange.start = outputRange.start.coerceIn(0, (maxEnd - 1).coerceAtLeast(0))
+            outputRange.end = outputRange.end.coerceIn(outputRange.start + 1, maxEnd.coerceAtLeast(1))
 
             return if (moveEnd) {
                 outputRange.size() - size()
