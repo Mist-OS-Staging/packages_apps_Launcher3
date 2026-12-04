@@ -59,6 +59,7 @@ import com.android.launcher3.util.PendingRequestArgs
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.Snackbar
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import com.android.launcher3.widget.WidgetStackEditDialog
 import com.android.launcher3.widget.WidgetStackView
 import com.android.wm.shell.shared.bubbles.logging.EntryPoint
 import javax.inject.Inject
@@ -139,6 +140,18 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
             )
         }
 
+    // Popup data for reordering and removing the widgets of a stack.
+    private val editStackPopupData =
+        PopupData(
+            iconResId = R.drawable.gm_edit_24,
+            labelResId = R.string.edit_widget_stack,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        ) { activityContext: ActivityContext, _: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            val launcher = activityContext as? Launcher ?: return@PopupData
+            (view as? WidgetStackView)?.let { WidgetStackEditDialog.show(launcher, it) }
+        }
+
     // Popup data for app info of the widget on screen.
     private val widgetAppInfoPopupData =
         PopupData(
@@ -192,6 +205,7 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
                 if (itemInfo.getContents().size < WidgetStackInfo.MAX_STACK_SIZE) {
                     add(addToStackPopupData)
                 }
+                add(editStackPopupData)
                 if (itemInfo.getActiveWidget()?.isReconfigurable == true) {
                     add(stackedWidgetSettingsPopupData)
                 }

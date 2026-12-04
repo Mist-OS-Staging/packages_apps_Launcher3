@@ -21,8 +21,10 @@ import com.android.launcher3.CellLayout
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import com.android.launcher3.widget.WidgetStackView
 
 /**
  * Interface for determining and showing a resize frame for a popup.
@@ -55,7 +57,14 @@ class DefaultPopupResizeStrategy : PopupResizeStrategy {
     ): Boolean =
         itemInfo.container == CONTAINER_DESKTOP &&
             cellLayout != null &&
-            (itemInfo.itemType == ITEM_TYPE_APPWIDGET ||
+            (((itemInfo.itemType == ITEM_TYPE_APPWIDGET ||
                 itemInfo.itemType == ITEM_TYPE_CUSTOM_APPWIDGET) &&
-            view is LauncherAppWidgetHostView
+                view is LauncherAppWidgetHostView) ||
+                (itemInfo.itemType == ITEM_TYPE_WIDGET_STACK && canResizeStack(view)))
+
+    private fun canResizeStack(view: View): Boolean {
+        if (view !is WidgetStackView || view.widgetCount == 0) return false
+        val bounds = view.computeResizeBounds(view.context)
+        return bounds.canResizeHorizontal || bounds.canResizeVertical
+    }
 }

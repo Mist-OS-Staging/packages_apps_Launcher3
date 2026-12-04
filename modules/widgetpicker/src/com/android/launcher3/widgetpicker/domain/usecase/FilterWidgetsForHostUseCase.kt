@@ -42,9 +42,9 @@ constructor(@param:WidgetPickerHostInfo private val hostInfo: WidgetHostInfo) {
                     when (constraint) {
                         is HostConstraint.NoShortcutsConstraint -> !widgetInfo.isShortcut()
 
-                        is HostConstraint.HostSpanConstraint ->
-                            widget.sizeInfo.spanX == constraint.spanX &&
-                                widget.sizeInfo.spanY == constraint.spanY
+                        is HostConstraint.HostSizeConstraint ->
+                            widgetInfo.isAppWidget() &&
+                                constraint.accepts(widgetInfo.appWidgetProviderInfo)
 
                         is HostConstraint.HostUserConstraint ->
                             !constraint.userFilters.contains(widget.id.userHandle)

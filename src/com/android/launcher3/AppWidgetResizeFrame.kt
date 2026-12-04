@@ -50,6 +50,7 @@ import com.android.launcher3.logging.InstanceIdSequence
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 import com.android.launcher3.popup.PopupContainer.Companion.getOpen
 import com.android.launcher3.util.PendingRequestArgs
 import com.android.launcher3.views.ArrowTipView
@@ -57,6 +58,8 @@ import com.android.launcher3.views.BaseDragLayer
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.PendingAppWidgetHostView
+import com.android.launcher3.widget.RoundedCornerEnforcement
+import com.android.launcher3.widget.WidgetStackView
 import com.android.launcher3.widget.resize.AppWidgetResizeFrameCompose
 import com.android.launcher3.widget.util.WidgetSizeHandler.Companion.updateSizeRanges
 import kotlin.math.abs
@@ -108,7 +111,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var systemGestureExclusionRectsHolder: List<Rect>
 
     private lateinit var dragHandles: DragHandles
-    private lateinit var widgetView: LauncherAppWidgetHostView
+    /** The framed view: a widget host view, or [stackView] for a widget stack. */
+    private lateinit var widgetView: View
+    private var stackView: WidgetStackView? = null
     private lateinit var cellLayout: CellLayout
     private lateinit var dragLayer: DragLayer
 
@@ -217,15 +222,67 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun setCornerRadiusFromWidget() {
-        if (widgetView.hasEnforcedCornerRadius()) {
-            val resizeFrame = findViewById<ImageView>(R.id.widget_resize_frame)
-            resizeFrame.drawable.let { drawable ->
-                if (drawable is GradientDrawable) {
-                    val gradientDrawable = drawable.mutate() as GradientDrawable
-                    gradientDrawable.cornerRadius = widgetView.enforcedCornerRadius
-                }
+        val hostView = widgetView as? LauncherAppWidgetHostView
+        if (hostView != null && hostView.hasEnforcedCornerRadius()) {
+            setFrameCornerRadius(hostView.enforcedCornerRadius)
+        } else if (stackView != null) {
+            val enforcedRadius = RoundedCornerEnforcement.computeEnforcedRadius(context)
+            if (enforcedRadius > 0f) setFrameCornerRadius(enforcedRadius)
+        }
+    }
+
+    private fun setFrameCornerRadius(radius: Float) {
+        val resizeFrame = findViewById<ImageView>(R.id.widget_resize_frame)
+        resizeFrame.drawable.let { drawable ->
+            if (drawable is GradientDrawable) {
+                val gradientDrawable = drawable.mutate() as GradientDrawable
+                gradientDrawable.cornerRadius = radius
             }
         }
+    }
+
+    /** Initializes a resize frame around a widget stack, which resizes all its widgets. */
+    private fun setupForWidgetStack(
+        stack: WidgetStackView,
+        cellLayout: CellLayout,
+        dragLayer: DragLayer,
+    ) {
+        this.cellLayout = cellLayout
+        this.widgetView = stack
+        this.stackView = stack
+        this.dragLayer = dragLayer
+
+        val bounds = stack.computeResizeBounds(context)
+        minHSpan = bounds.minSpanX
+        minVSpan = bounds.minSpanY
+        maxHSpan = bounds.maxSpanX
+        maxVSpan = bounds.maxSpanY
+
+        val stackInfo = stack.tag as WidgetStackInfo
+        val presenterPos = launcher.cellPosMapper.mapModelToPresenter(stackInfo)
+        (stack.layoutParams as CellLayoutLayoutParams).apply {
+            cellX = presenterPos.cellX
+            tmpCellX = presenterPos.cellX
+            cellY = presenterPos.cellY
+            tmpCellY = presenterPos.cellY
+            cellHSpan = stackInfo.spanX
+            cellVSpan = stackInfo.spanY
+            isLockedToGrid = true
+        }
+        this.cellLayout.markCellsAsUnoccupiedForView(stack)
+
+        if (!bounds.canResizeHorizontal) {
+            dragHandles.left.visibility = View.INVISIBLE
+            dragHandles.right.visibility = View.INVISIBLE
+        }
+        if (!bounds.canResizeVertical) {
+            dragHandles.top.visibility = View.INVISIBLE
+            dragHandles.bottom.visibility = View.INVISIBLE
+        }
+
+        setOnKeyListener(this)
+        setCornerRadiusFromWidget()
+        stack.addOnLayoutChangeListener(widgetViewLayoutListener)
     }
 
     /** Retrieves the view where accessibility actions happen. */
@@ -258,14 +315,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                     setOnClickListener {
                         launcher.setWaitingForResult(
                             PendingRequestArgs.forWidgetInfo(
-                                this@AppWidgetResizeFrame.widgetView.appWidgetId,
+                                widgetView.appWidgetId,
                                 /* widgetHandler= */ null, // since reconfiguring existing widget.
                                 this@AppWidgetResizeFrame.widgetView.tag as ItemInfo,
                             )
                         )
                         launcher.appWidgetHolder?.startConfigActivity(
                             launcher,
-                            this@AppWidgetResizeFrame.widgetView.appWidgetId,
+                            widgetView.appWidgetId,
                             ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET,
                         )
                     }
@@ -282,6 +339,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         this.cellLayout = cellLayout
         this.widgetView = widgetView
+        this.stackView = null
         val info = widgetView.appWidgetInfo as LauncherAppWidgetProviderInfo
         this.dragLayer = dragLayer
 
@@ -320,12 +378,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
      * Additionally, evaluates & saves the resize bounds / ranges necessary for the active resize.
      */
     private fun beginResizeIfPointInRegion(x: Int, y: Int): Boolean {
-        isLeftBorderActive = (x < touchTargetWidth)
-        isRightBorderActive = (x > width - touchTargetWidth)
+        // A stack may only be resizable along one axis.
+        val canResizeX = stackView == null || maxHSpan > minHSpan
+        val canResizeY = stackView == null || maxVSpan > minVSpan
+        isLeftBorderActive = canResizeX && (x < touchTargetWidth)
+        isRightBorderActive = canResizeX && (x > width - touchTargetWidth)
         isTopBorderActive =
-            (y < touchTargetWidth + topTouchRegionAdjustment)
+            canResizeY && (y < touchTargetWidth + topTouchRegionAdjustment)
         isBottomBorderActive =
-            (y > height - touchTargetWidth + bottomTouchRegionAdjustment)
+            canResizeY && (y > height - touchTargetWidth + bottomTouchRegionAdjustment)
 
         val anyBordersActive =
             isLeftBorderActive || isRightBorderActive || isTopBorderActive || isBottomBorderActive
@@ -545,8 +606,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             runningVInc += vSpanDelta
             runningHInc += hSpanDelta
 
-            if (!onDismiss) {
-                widgetView.updateSizeRanges(spanX, spanY)
+            val stack = stackView
+            if (stack != null) {
+                stack.onStackResized(spanX, spanY, onDismiss)
+            } else if (!onDismiss) {
+                (widgetView as LauncherAppWidgetHostView).updateSizeRanges(spanX, spanY)
             }
         }
         widgetView.requestLayout()
@@ -570,7 +634,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
      * relative to the [DragLayer].
      */
     private fun getSnappedRectRelativeToDragLayer(out: Rect) {
-        val scale = widgetView.scaleToFit
+        val scale = (widgetView as? LauncherAppWidgetHostView)?.scaleToFit ?: 1f
         dragLayer.getViewRectRelativeToSelf(widgetView, out)
 
         val width = 2 * backgroundPadding + Math.round(scale * out.width())
@@ -1039,6 +1103,41 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             } finally {
                 Trace.endSection()
             }
+        }
+
+        @JvmStatic
+        fun showForWidgetStack(stackView: WidgetStackView?, cellLayout: CellLayout) {
+            if (stackView == null || stackView.parent == null) return
+            val stackInfo = stackView.tag as? WidgetStackInfo ?: return
+
+            val activityContext = cellLayout.mActivity
+            val dragLayer = activityContext.dragLayer as DragLayer
+
+            closeAllOpenViewsExcept(activityContext, TYPE_ACTION_POPUP)
+
+            val frame =
+                activityContext.layoutInflater.inflate(
+                    R.layout.app_widget_resize_frame,
+                    dragLayer,
+                    false,
+                ) as AppWidgetResizeFrame
+
+            frame.apply {
+                setupForWidgetStack(stackView, cellLayout, dragLayer)
+                tag = stackInfo
+                accessibilityDelegate = activityContext.accessibilityDelegate
+                val label =
+                    stackView.getActiveWidgetInfo()?.contentDescription
+                        ?: stackInfo.contentDescription
+                        ?: context.getString(R.string.edit_widget_stack)
+                contentDescription =
+                    activityContext.asContext().getString(R.string.widget_frame_name, label)
+                (layoutParams as BaseDragLayer.LayoutParams).customPosition = true
+            }
+
+            dragLayer.addView(frame)
+            frame.mIsOpen = true
+            frame.post { frame.snapToWidget(false) }
         }
 
         private fun getSpanIncrement(deltaFrac: Float): Int {

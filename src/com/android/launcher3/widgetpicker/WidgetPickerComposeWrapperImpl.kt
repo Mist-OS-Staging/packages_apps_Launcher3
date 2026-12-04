@@ -16,6 +16,9 @@
 
 package com.android.launcher3.widgetpicker
 
+import com.android.launcher3.widget.PendingAddWidgetInfo
+import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 import android.app.Activity
 import android.app.Activity.RESULT_OK
 import android.appwidget.AppWidgetManager
@@ -259,7 +262,7 @@ constructor(
                             widgetPickerConfig.title
                                 ?: appContext.resources.getString(R.string.widget_button_text),
                         description = widgetPickerConfig.description,
-                        constraints = widgetPickerConfig.asHostConstraints(),
+                        constraints = widgetPickerConfig.asHostConstraints(appContext),
                         showDragShadow = !widgetPickerConfig.isForHomeScreen,
                         enableSwipeUpToDismiss = widgetPickerConfig.enableSwipeUpToDismiss,
                         closeBehavior =
@@ -471,7 +474,7 @@ constructor(
         }
 
         /** Builds the host constraints to provide to the widget picker module. */
-        fun WidgetPickerConfig.asHostConstraints() = buildList {
+        fun WidgetPickerConfig.asHostConstraints(context: Context) = buildList {
             if (filteredUsers.isNotEmpty()) {
                 add(HostConstraint.HostUserConstraint(filteredUsers))
             }
@@ -479,7 +482,18 @@ constructor(
                 add(HostConstraint.NoShortcutsConstraint)
             }
             if (requiredSpanX > 0 && requiredSpanY > 0) {
-                add(HostConstraint.HostSpanConstraint(requiredSpanX, requiredSpanY))
+                add(
+                    HostConstraint.HostSizeConstraint { providerInfo ->
+                        val info =
+                            LauncherAppWidgetProviderInfo.fromProviderInfo(context, providerInfo)
+                        WidgetStackInfo.canFitInSize(
+                            PendingAddWidgetInfo(info, Favorites.CONTAINER_WIDGETS_TRAY),
+                            requiredSpanX,
+                            requiredSpanY,
+                            info,
+                        )
+                    }
+                )
             }
             if (categoryInclusionFilter != 0 || categoryExclusionFilter != 0) {
                 add(

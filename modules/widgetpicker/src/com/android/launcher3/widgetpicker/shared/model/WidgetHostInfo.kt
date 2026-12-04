@@ -16,6 +16,7 @@
 
 package com.android.launcher3.widgetpicker.shared.model
 
+import android.appwidget.AppWidgetProviderInfo
 import android.os.UserHandle
 
 /**
@@ -71,8 +72,8 @@ sealed class HostConstraint {
     /** Indicates that the host doesn't support shortcuts. */
     data object NoShortcutsConstraint : HostConstraint()
 
-    /** Only widgets of exactly this size, e.g. to add to a widget stack. */
-    data class HostSpanConstraint(val spanX: Int, val spanY: Int) : HostConstraint()
+    /** Only app widgets the host accepts, e.g. ones that fit a widget stack. */
+    class HostSizeConstraint(val accepts: (AppWidgetProviderInfo) -> Boolean) : HostConstraint()
 }
 
 /** Describes how the bottom sheet is closed. */

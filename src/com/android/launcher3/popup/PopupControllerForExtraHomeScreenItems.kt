@@ -24,6 +24,7 @@ import com.android.launcher3.dragndrop.LauncherDragController
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import com.android.launcher3.widget.WidgetStackView
 
 /**
  * Controller for home screen items: folders, app pairs, widgets, and file system based items. This
@@ -66,7 +67,11 @@ class PopupControllerForExtraHomeScreenItems<T>(
         val cellLayout = activityContext.getCellLayout(itemInfo.container, itemInfo.screenId)
         val resizeStrategy = DefaultPopupResizeStrategy()
         if (resizeStrategy.shouldShowResizeFrame(itemInfo, view, cellLayout)) {
-            AppWidgetResizeFrame.showForWidget(view as LauncherAppWidgetHostView?, cellLayout)
+            if (view is WidgetStackView) {
+                AppWidgetResizeFrame.showForWidgetStack(view, cellLayout!!)
+            } else {
+                AppWidgetResizeFrame.showForWidget(view as LauncherAppWidgetHostView?, cellLayout!!)
+            }
         }
     }
 
