@@ -76,4 +76,14 @@
         <item>flip</item>
         <item>tilt</item>
     </string-array>
+    <string-array name="app_animation_speed_entries">
+        <item>@string/app_animation_speed_fast</item>
+        <item>@string/app_animation_speed_medium</item>
+        <item>@string/app_animation_speed_normal</item>
+    </string-array>
+    <string-array name="app_animation_speed_values" translatable="false">
+        <item>fast</item>
+        <item>medium</item>
+        <item>normal</item>
+    </string-array>
 </resources>

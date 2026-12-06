@@ -171,11 +171,11 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         setCanRelease(true);
 
         mTracking = config.tracking;
-        mStiffnessX = config.stiffnessX;
-        mStiffnessY = config.stiffnessY;
+        mStiffnessX = config.stiffnessX * config.stiffnessScale;
+        mStiffnessY = config.stiffnessY * config.stiffnessScale;
         mDampingX = config.dampingX;
         mDampingY = config.dampingY;
-        mRectStiffness = config.rectStiffness;
+        mRectStiffness = config.rectStiffness * config.stiffnessScale;
         mRectDamping = config.rectDamping;
         mNothing = config instanceof NothingSpringConfig;
         mUseIconSpringConfig = config instanceof IconSpringConfig;
@@ -697,10 +697,12 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         protected float rectDamping;
         protected float minVisChange;
         protected int maxVelocityPxPerS;
+        private final float stiffnessScale;
 
         private SpringConfig(Context context, RectF start, RectF target) {
             startRect = start;
             targetRect = target;
+            stiffnessScale = AppAnimationSpeed.getStiffnessScale(context);
 
             ResourceProvider rp = DynamicResource.provider(context);
             minVisChange = rp.getDimension(R.dimen.swipe_up_fling_min_visible_change);

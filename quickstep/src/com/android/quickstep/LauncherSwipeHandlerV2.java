@@ -55,6 +55,7 @@ import com.android.launcher3.views.FloatingView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.AnimationBoost;
+import com.android.quickstep.util.AppAnimationSpeed;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.FolderCoverCloseAnimation;
 import com.android.quickstep.util.NothingAppAnimation;
@@ -646,7 +647,9 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 }
                 new ScalingWorkspaceRevealAnim(mContainer, mSiblingAnimation,
                         getWindowTargetRect(), true /* playAlphaReveal */,
-                        true /* playBlur */).start();
+                        true /* playBlur */)
+                        .withDurationScale(AppAnimationSpeed.getCloseScale(mContainer))
+                        .start();
             }
         }
     }
@@ -724,7 +727,9 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 }
                 new ScalingWorkspaceRevealAnim(
                         mContainer, null /* siblingAnimation */, null /* windowTargetRect */,
-                        true /* playAlphaReveal */, true /* playBlur */).start();
+                        true /* playAlphaReveal */, true /* playBlur */)
+                        .withDurationScale(AppAnimationSpeed.getCloseScale(mContainer))
+                        .start();
             }
         }
     }

@@ -592,6 +592,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val WORKSPACE_PAGE_TRANSITION = backedUpItem("pref_workspace_page_transition", "card")
         @JvmField val SPOTLIGHT_SUGGESTIONS = backedUpItem("pref_spotlight_suggestions", true)
         @JvmField val AT_A_GLANCE_BLACK = backedUpItem("pref_at_a_glance_black", false)
+        @JvmField val APP_ANIMATION_SPEED = backedUpItem("pref_app_animation_speed", "normal")
     }
 }
 

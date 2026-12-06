@@ -346,8 +346,13 @@ class ScalingWorkspaceRevealAnim(
         )
     }
 
+    private var durationScale = 1f
+
+    fun withDurationScale(scale: Float) = apply { durationScale = scale }
+
     fun getAnimators(): AnimatorSet {
         val animators = animation.buildAnim()
+        AppAnimationSpeed.scaleAnimator(animators, durationScale)
         animators.addListener(
             object : AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: Animator) {
