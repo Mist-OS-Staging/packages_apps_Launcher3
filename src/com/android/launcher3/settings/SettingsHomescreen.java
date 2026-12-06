@@ -11,6 +11,7 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.SharedPreferences;
@@ -53,6 +54,7 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.settings.expressive.ExpressiveSettingsActivity;
 import com.android.launcher3.settings.expressive.SettingsCategory;
 import com.android.launcher3.display.LauncherDisplayInfo;
+import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.notification.NotificationListener;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 import com.android.launcher3.util.SafeCloseable;
@@ -150,7 +152,9 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
                 LauncherPrefs.SINGLE_PAGE_CENTER.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DARK_STATUS_BAR.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.AUTO_HIDE_DOTS.getSharedPrefKey().equals(key) ||
-                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key)) {
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.DOCK_CUSTOM_ICON_COUNT.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.DOCK_ICON_COUNT.getSharedPrefKey().equals(key)) {
             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
         }
     }
@@ -288,6 +292,7 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
             updateIsGoogleAppEnabled();
             updateQsbStylePrefs();
             updateAutoAddIconsPreferenceState();
+            setupDockIconCountPrefs();
 
             if (!VibratorWrapper.INSTANCE.get(getContext()).hasVibrator()) {
                 PreferenceCategory generalCategory = (PreferenceCategory) findPreference(KEY_GENERAL_CATEGORY);
@@ -379,6 +384,30 @@ public class SettingsHomescreen extends ExpressiveSettingsActivity
 
         protected boolean initPreference(Preference preference) {
             return true;
+        }
+
+        private void setupDockIconCountPrefs() {
+            Context context = getContext();
+            Preference customCountPref = findPreference(
+                    LauncherPrefs.DOCK_CUSTOM_ICON_COUNT.getSharedPrefKey());
+            CustomSeekBarPreference countPref = findPreference(
+                    LauncherPrefs.DOCK_ICON_COUNT.getSharedPrefKey());
+            if (context == null || customCountPref == null || countPref == null) {
+                return;
+            }
+            InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(context);
+            if (idp.deviceType != InvariantDeviceProfile.TYPE_PHONE) {
+                customCountPref.setVisible(false);
+                countPref.setVisible(false);
+                return;
+            }
+            int gridCount = Utilities.boundToRange(idp.numGridHotseatIcons,
+                    InvariantDeviceProfile.MIN_CUSTOM_DOCK_ICONS,
+                    InvariantDeviceProfile.MAX_CUSTOM_DOCK_ICONS);
+            countPref.setDefaultValue(gridCount);
+            if (!LauncherPrefs.get(context).has(LauncherPrefs.DOCK_ICON_COUNT)) {
+                countPref.setValue(gridCount);
+            }
         }
 
         private void updateIsGoogleAppEnabled() {

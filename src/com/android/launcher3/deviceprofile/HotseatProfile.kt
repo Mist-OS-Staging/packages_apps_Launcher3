@@ -22,6 +22,7 @@ import com.android.launcher3.Utilities.getIconVisibleSizePx
 import com.android.launcher3.deviceprofile.HotseatProfileInitialValues.Factory.calculateHotseatBarSizePx
 import com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 data class HotseatBorderAndSpace(var widthPx: Int, var columnSpan: Int, var borderSpace: Int)
@@ -32,6 +33,7 @@ data class HotseatWithBorderAndSpace(
     var columnSpan: Int,
     var qsbWidth: Int,
     var borderSpace: Int,
+    var extraWidthPx: Int = 0,
 )
 
 data class HotseatProfile(
@@ -58,6 +60,7 @@ data class HotseatProfile(
     val qsbWidth: Int, // only used when isQsbInline
     val borderSpace: Int,
     val isQsbInline: Boolean,
+    val extraWidthPx: Int,
 ) {
 
     fun recalculateHotseatWidthAndBorderSpace(
@@ -105,6 +108,7 @@ data class HotseatProfile(
             columnSpan = hotseatWithBorderAndSpace.columnSpan,
             qsbWidth = hotseatWithBorderAndSpace.qsbWidth,
             borderSpace = hotseatWithBorderAndSpace.borderSpace,
+            extraWidthPx = hotseatWithBorderAndSpace.extraWidthPx,
         )
     }
 
@@ -222,6 +226,23 @@ data class HotseatProfile(
                     isQsbInline = hotseatProfileInitialValues.isQsbInline,
                 )
 
+            var extraWidthPx = 0
+            if (
+                inv.isCustomDockIconCount &&
+                    !hotseatProfileInitialValues.isQsbInline &&
+                    !deviceProperties.isTwoPanels &&
+                    !hotseatProfileInitialValues.areNavButtonsInline
+            ) {
+                extraWidthPx =
+                    fitCustomDockIconCount(
+                        borderAndSpace = borderAndSpace,
+                        hotseatProfileInitialValues = hotseatProfileInitialValues,
+                        workspaceProfile = workspaceProfile,
+                        deviceProperties = deviceProperties,
+                        numShownHotseatIcons = numShownHotseatIcons,
+                    )
+            }
+
             // Spaces should be correct when the nav buttons are not inline
             if (!hotseatProfileInitialValues.areNavButtonsInline) {
                 return HotseatWithBorderAndSpace(
@@ -230,6 +251,7 @@ data class HotseatProfile(
                     columnSpan = borderAndSpace.columnSpan,
                     qsbWidth = hotseatQsbWidth,
                     borderSpace = borderAndSpace.borderSpace,
+                    extraWidthPx = extraWidthPx,
                 )
             }
 
@@ -330,6 +352,44 @@ data class HotseatProfile(
             )
         }
 
+        /**
+         * Widens the hotseat past the grid columns when a custom dock icon count needs more room
+         * than the grid gives it. Returns the extra width that was added.
+         */
+        private fun fitCustomDockIconCount(
+            borderAndSpace: HotseatBorderAndSpace,
+            hotseatProfileInitialValues: HotseatProfileInitialValues,
+            workspaceProfile: WorkspaceProfile,
+            deviceProperties: DeviceProperties,
+            numShownHotseatIcons: Int,
+        ): Int {
+            val minIconSpacePx = hotseatProfileInitialValues.minIconSpacePx
+            if (borderAndSpace.borderSpace >= minIconSpacePx) {
+                return 0
+            }
+            var extraWidthPx = 0
+            val requiredWidthPx =
+                workspaceProfile.iconSizePx * numShownHotseatIcons +
+                    minIconSpacePx * (numShownHotseatIcons - 1)
+            val maxWidthPx =
+                deviceProperties.availableWidthPx - 2 * workspaceProfile.edgeMarginPx
+            val widthPx = min(requiredWidthPx, maxWidthPx)
+            if (widthPx > borderAndSpace.widthPx) {
+                extraWidthPx = widthPx - borderAndSpace.widthPx
+                borderAndSpace.widthPx = widthPx
+                borderAndSpace.borderSpace =
+                    calculateHotseatBorderSpace(
+                        widthPx,
+                        /* numExtraBorder= */ 0,
+                        numShownHotseatIcons,
+                        workspaceProfile,
+                        hotseatProfileInitialValues.maxIconSpacePx,
+                    )
+            }
+            borderAndSpace.borderSpace = max(0, borderAndSpace.borderSpace)
+            return extraWidthPx
+        }
+
         private fun updateHotseatWidthAndBorderSpace(
             columns: Int,
             workspaceProfile: WorkspaceProfile,
@@ -424,6 +484,7 @@ data class HotseatProfile(
                 qsbWidth = hotseatWithBorderAndSpace.qsbWidth,
                 borderSpace = hotseatWithBorderAndSpace.borderSpace,
                 isQsbInline = hotseatProfileInitialValues.isQsbInline,
+                extraWidthPx = hotseatWithBorderAndSpace.extraWidthPx,
             )
         }
     }

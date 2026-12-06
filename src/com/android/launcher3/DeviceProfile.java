@@ -183,7 +183,7 @@ public class DeviceProfile {
                 0
         );
         mHotseatProfile = new HotseatProfile(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, false);
+                0, 0, 0, 0, 0, false, 0);
         mIsHotseatQsbEnabled = false;
         mTaskbarProfile = new TaskbarProfile(0, 0, 0, 0, 0, false, false, false);
         mFolderProfile = new FolderProfile(0, 0, 0, 0, 0, new Point(), 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -945,7 +945,8 @@ public class DeviceProfile {
                     getWorkspaceProfile().getIconSizePx());
             int sideSpacing =
                     (mDeviceProperties.getAvailableWidthPx() - (
-                            getHotseatQsbWidth() + iconExtraSpacePx))
+                            getHotseatQsbWidth() + iconExtraSpacePx
+                                    + mHotseatProfile.getExtraWidthPx()))
                             / 2;
             hotseatBarPadding.set(sideSpacing,
                     0,
@@ -1424,6 +1425,8 @@ public class DeviceProfile {
         writer.println(
                 prefix + pxToDpStr("mHotseatWidthPx", mHotseatProfile.getWidthPx())
         );
+        writer.println(prefix + pxToDpStr("mHotseatExtraWidthPx",
+                mHotseatProfile.getExtraWidthPx()));
         writer.println(prefix + pxToDpStr("hotseatCellHeightPx",
                 mHotseatProfile.getCellHeightPx()));
         writer.println(prefix + pxToDpStr("hotseatBarBottomSpacePx",
