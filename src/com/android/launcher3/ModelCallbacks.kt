@@ -48,6 +48,7 @@ import com.android.launcher3.util.Preconditions
 import com.android.launcher3.util.RunnableList
 import com.android.launcher3.util.TraceHelper
 import com.android.launcher3.util.ViewOnDrawExecutor
+import com.android.launcher3.views.UninstallDissolveView
 import com.android.launcher3.widget.model.WidgetsListBaseEntry
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
@@ -300,6 +301,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
      * hotseat, where as package-removal should clear all items by package name.
      */
     private fun bindWorkspaceItemsRemoved(matcher: Predicate<ItemInfo?>) {
+        UninstallDissolveView.playForRemovedItems(launcher, matcher)
         launcher.workspace.removeItemsByMatcher(matcher, true)
         launcher.dragController.onAppsRemoved(matcher)
         PopupContainer.dismissInvalidPopup(launcher)
