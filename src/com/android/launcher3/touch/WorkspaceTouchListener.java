@@ -237,7 +237,9 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     }
 
     @Override
-    public boolean onDoubleTap(MotionEvent event) {
+    public boolean onDoubleTapEvent(MotionEvent event) {
+        if (event.getActionMasked() != ACTION_DOWN) return false;
+        if (!mLauncher.isInState(NORMAL)) return false;
         Context context = mWorkspace.getContext();
         if (LauncherPrefs.SLEEP_GESTURE.get(context)) {
             if (LauncherPrefs.SLEEP_GESTURE_HAPTIC.get(context))

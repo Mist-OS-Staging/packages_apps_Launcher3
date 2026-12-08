@@ -100,6 +100,7 @@ import android.media.permission.SafeCloseable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IRemoteCallback;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
@@ -229,6 +230,7 @@ import com.android.quickstep.util.AsyncClockEventDelegate;
 import com.android.quickstep.util.LauncherUnfoldAnimationController;
 import com.android.quickstep.util.QuickstepOnboardingPrefs;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
+import com.android.quickstep.util.ScreenOffSuctionAnimator;
 import com.android.quickstep.util.SplitTask;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.TraceStateLoggerHelper;
@@ -292,6 +294,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     private QuickstepTransitionManager mAppTransitionManager;
 
     private OverviewActionsView<?> mActionsView;
+    @Nullable
+    private ScreenOffSuctionAnimator mScreenOffAnimator;
     private SysUIConnectionTracker mSysUIConnectionTracker;
     // Can be set from taskbar ui thread, read access has to follow below pattern
     //   TaskbarInteractor it = mTaskbarInteractor;
@@ -719,6 +723,10 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         OverviewComponentObserver.INSTANCE.get(this)
                 .removeOverviewChangeListener(mOverviewChangeListener);
+        if (mScreenOffAnimator != null) {
+            mScreenOffAnimator.destroy();
+            mScreenOffAnimator = null;
+        }
 
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onDestroy();
@@ -1392,7 +1400,33 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     @Override
     public void onSleepEvent(MotionEvent ev) {
         super.onSleepEvent(ev);
-        SystemUiProxy.INSTANCE.get(this).onSleepEvent(ev);
+        if (mScreenOffAnimator != null && mScreenOffAnimator.isRunning()) {
+            return;
+        }
+        final float x = ev.getRawX();
+        final float y = ev.getRawY();
+        final long downTime = ev.getDownTime();
+        final Runnable sleep = () -> {
+            final MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_DOWN, x, y, 0);
+            SystemUiProxy.INSTANCE.get(this).onSleepEvent(event);
+            event.recycle();
+        };
+        if (LauncherPrefs.SLEEP_GESTURE_ANIMATION.get(this)) {
+            if (mScreenOffAnimator == null) {
+                mScreenOffAnimator = new ScreenOffSuctionAnimator(this);
+            }
+            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), sleep)) {
+                return;
+            }
+        }
+        sleep.run();
+    }
+
+    @Nullable
+    private View getTaskbarRootView() {
+        TaskbarInteractor taskbar = mTaskbarInteractor;
+        return taskbar != null ? taskbar.getTaskbarRootView() : null;
     }
 
     @Override

@@ -319,4 +319,7 @@
 
     <string name="workspace_unlock_animation_title">Unlock reveal animation</string>
     <string name="workspace_unlock_animation_summary">Fade, scale, and slide in home screen items when unlocking</string>
+
+    <string name="pref_sleep_gesture_animation_title">Screen-off animation</string>
+    <string name="pref_sleep_gesture_animation_summary">Draw the home screen into the tapped point before the screen turns off. Overrides the system screen off animation for this gesture</string>
 </resources>

@@ -216,6 +216,9 @@ class TaskbarInteractor(private val taskbarUIController: TaskbarUIController) {
         )
 
     @AnyThread
+    /** Root view of the taskbar window. Only touch it on the taskbar UI thread. */
+    fun getTaskbarRootView(): View? = taskbarUIController.rootView
+
     fun postOnRootViewDraw(callback: Runnable, callbackExecutor: Executor): Boolean {
         val rootView = taskbarUIController.rootView
         return if (rootView != null) {
